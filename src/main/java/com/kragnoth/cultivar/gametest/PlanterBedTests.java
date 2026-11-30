@@ -114,7 +114,8 @@ public final class PlanterBedTests {
                 "redstone only pauses the plot");
         h.setBlock(pos.east(), Blocks.AIR);
         bed.invalidatePowerForTests();
-        h.assertTrue(bed.toggleDismantling(), "a wrench puts the plot into dismantle mode");
+        bed.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.DISMANTLE);
+        h.assertTrue(bed.isPlotDismantling(), "the mode panel puts the plot into dismantle mode");
         bed.work(level, false);
         h.assertTrue(!h.getBlockState(pos.above()).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CLOCHE)
                 && !bed.inventory.getStackInSlot(PlanterBedBlockEntity.CLOCHE).isEmpty(), "dismantling takes the cloche back");
@@ -224,5 +225,38 @@ public final class PlanterBedTests {
                     == com.kragnoth.cultivar.content.cloche.ClocheType.SHADE, "glowcap in bright light gets a Shade Cloche");
             h.succeed();
         });
+    }
+
+    /** Breed mode sets grafting frames on a checkerboard by itself; Harvest mode takes them down again. */
+    @GameTest(template = "empty")
+    public static void breedModePlacesFramesHarvestModeRemovesThem(GameTestHelper h) {
+        var level = h.getLevel();
+        var TB = com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS;
+        BlockPos a = new BlockPos(1, 1, 1), b = new BlockPos(2, 1, 1);
+        for (BlockPos p : new BlockPos[]{a, b}) {
+            h.setBlock(p, PlanterBedModule.BED.get());
+            h.setBlock(p.above(), Blocks.AIR);
+            ((PlanterBedBlockEntity) h.getBlockEntity(p)).setSoil(Blocks.FARMLAND.defaultBlockState());
+        }
+        PlanterBedBlockEntity bedA = (PlanterBedBlockEntity) h.getBlockEntity(a), bedB = (PlanterBedBlockEntity) h.getBlockEntity(b);
+        bedA.inventory.setStackInSlot(PlanterBedBlockEntity.TRELLIS, new ItemStack(CropModule.TIMBER_TRELLIS.get(), 8));
+        h.assertTrue(bedA.plotMode() == com.kragnoth.cultivar.content.bed.BedMode.HARVEST, "new plots start in Harvest");
+        bedA.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        h.assertTrue(bedB.plotMode() == com.kragnoth.cultivar.content.bed.BedMode.BREED, "the mode is plot-wide");
+        for (int i = 0; i < 3; i++) {
+            bedA.work(level, false);
+            bedB.work(level, false);
+        }
+        BlockPos frame = ((h.absolutePos(a).getX() + h.absolutePos(a).getZ()) & 1) == 1 ? a : b, producer = frame == a ? b : a;
+        h.assertTrue(h.getBlockState(frame.above()).getValue(TB), "the odd square gets a grafting frame");
+        h.assertTrue(!h.getBlockState(producer.above()).getValue(TB), "its neighbour stays a plain trellis to grow parents");
+        h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 5, "a frame costs two trellises");
+
+        bedA.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.HARVEST);
+        ((PlanterBedBlockEntity) h.getBlockEntity(frame)).work(level, false);
+        h.assertTrue(!h.getBlockState(frame.above()).getValue(TB), "Harvest takes the frame down to a plain trellis");
+        h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount()
+                + bedB.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 6, "and stocks the spare trellis");
+        h.succeed();
     }
 }

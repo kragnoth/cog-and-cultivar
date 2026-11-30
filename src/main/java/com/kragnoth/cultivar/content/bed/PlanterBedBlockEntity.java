@@ -76,7 +76,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
 
     /**
      * Automation: seeds, fertilizer, trellises and cloches go in. Normally only the crop outputs come out; while the
-     * plot is dismantling (wrench mode) every slot can be pulled, so the whole plot empties through its pipes.
+     * plot is in Dismantle mode every slot can be pulled, so the whole plot empties through its pipes.
      */
     public final IItemHandler automation = new IItemHandler() {
         @Override
@@ -126,9 +126,9 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     private int ticksSinceDrain;
     private final PlotTracker<PlanterBedBlockEntity> tracker =
             new PlotTracker<>(this, PlanterBedBlockEntity.class, BedNetwork.MAX_BEDS, b -> b.tracker);
+    /** The plot's mode (Create value box, plot-wide; every bed of the plot holds the same value). */
+    private com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<BedMode> mode;
     /** This bed's trellis is a grafting frame the bed keeps re-arming (set when it sees a cross above). */
-    /** Dismantle mode, toggled plot-wide with a wrench. */
-    private boolean dismantling;
     private boolean breeding;
     /** Cycles the crop above has been held mature for a neighbouring breeder. */
     private int heldCycles;
@@ -138,7 +138,14 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     }
 
     @Override
-    public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {}
+    public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {
+        mode = new com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<>(BedMode.class,
+                Component.translatable("cultivar.bed.mode"), this,
+                new com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform((state, d) -> d.getAxis().isHorizontal()));
+        mode.requiresWrench();
+        mode.withCallback(i -> setPlotMode(BedMode.values()[Math.clamp(i, 0, BedMode.values().length - 1)]));
+        behaviours.add(mode);
+    }
 
     /** Work done toward the next cycle: |RPM| / 32 per tick, so 32 RPM keeps the configured cycle length. */
     private float cycleProgress;
@@ -180,25 +187,36 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         return tracker.isPowered();
     }
 
-    /** Dismantle mode (set with a wrench, plot-wide): the plot strips down and lets pipes empty every slot. */
-    public boolean isPlotDismantling() {
-        for (PlanterBedBlockEntity bed : cachedNetwork()) {
-            if (bed.dismantling) {
-                return true;
-            }
-        }
-        return false;
+    /** This bed's own mode setting. */
+    public BedMode mode() {
+        return mode == null ? BedMode.HARVEST : mode.get();
     }
 
-    /** Wrench: flips the whole plot between growing and dismantling. Returns the new mode. Server side. */
-    public boolean toggleDismantling() {
-        boolean next = !isPlotDismantling();
+    /** The plot's mode: its leader's (lowest position), so a bed added to a plot follows the plot. */
+    public BedMode plotMode() {
+        PlanterBedBlockEntity leader = this;
         for (PlanterBedBlockEntity bed : cachedNetwork()) {
-            bed.dismantling = next;
+            if (bed.worldPosition.asLong() < leader.worldPosition.asLong()) {
+                leader = bed;
+            }
+        }
+        return leader.mode();
+    }
+
+    /** Sets every bed of the plot to {@code next} (from the value panel, or tests). Server side. */
+    public void setPlotMode(BedMode next) {
+        for (PlanterBedBlockEntity bed : cachedNetwork()) {
+            if (bed.mode != null && bed.mode.get() != next) {
+                bed.mode.setValue(next.ordinal()); // its callback lands here again and finds nothing left to change
+            }
             bed.setChanged();
             bed.needsSync = true;
         }
-        return next;
+    }
+
+    /** Dismantle mode: the plot strips down and lets pipes empty every slot. */
+    public boolean isPlotDismantling() {
+        return plotMode() == BedMode.DISMANTLE;
     }
 
     /** A neighbour changed (maybe redstone): re-check the plot's power on the next query. */
@@ -275,12 +293,23 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         if (isPlotPowered()) {
             return;
         }
-        // Build: set a stocked trellis on an empty spot, then cover it with a stocked cloche.
+        BedMode plotMode = plotMode();
+        boolean frameSpot = isFrameSpot(plotMode);
+        // Build: set a stocked trellis on an empty spot (a grafting frame on breeding squares), then cover it with a
+        // stocked cloche.
         if (server.getBlockState(above).canBeReplaced() && server.getFluidState(above).isEmpty()) {
             Slot t = equipment(TRELLIS);
             if (t != null) {
-                server.setBlock(above, ((TrellisBlock) ((net.minecraft.world.item.BlockItem) t.stack().getItem()).getBlock()).defaultBlockState(), Block.UPDATE_ALL);
+                BlockState placed = ((TrellisBlock) ((net.minecraft.world.item.BlockItem) t.stack().getItem()).getBlock()).defaultBlockState();
                 t.bed().inventory.extractItem(t.index(), 1, false);
+                if (frameSpot) {
+                    Slot second = equipment(TRELLIS); // a frame is two trellises crossed
+                    if (second != null) {
+                        second.bed().inventory.extractItem(second.index(), 1, false);
+                        placed = placed.setValue(TrellisBlock.CROSS, true);
+                    }
+                }
+                server.setBlock(above, placed, Block.UPDATE_ALL);
             }
             return;
         }
@@ -290,6 +319,11 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         }
         var random = server.random;
         BlockState trellis = server.getBlockState(above);
+        if (frameSpot != trellis.getValue(TrellisBlock.CROSS) && !crop.isSegment() && !TrellisBlock.hasSegmentAbove(server, above)) {
+            if (reshape(server, above, trellis, crop, frameSpot)) {
+                return;
+            }
+        }
         // Cloches go where they help: a Shade Cloche on a plant that needs it darker than here, a Lamp Cloche on one
         // that needs more light, a Bell Cloche on the rest. A cloche that no longer suits the plant (it was replanted
         // or upgraded) goes back into stock, and the right one goes on next cycle.
@@ -322,8 +356,14 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         }
         if (breeding) {
             if (crop.hasPlant()) {
-                // A child was born on our frame: bank it as a seed and re-arm.
-                offerSeed(crop.seedStack());
+                // A child was born on our frame: a new species goes to the outputs (pipes collect it), a child of a
+                // species the plot already grows competes for the stock (losers go to the outputs). Then re-arm.
+                ItemStack child = crop.seedStack();
+                if (stocksSpecies(crop.genome())) {
+                    offerSeed(child);
+                } else {
+                    output(server, above, child);
+                }
                 crop.uproot();
                 server.setBlock(above, server.getBlockState(above).setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
                 return;
@@ -350,7 +390,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             }
         }
         if (crop.isMature()) {
-            if (nextToBreeder(server) && heldCycles++ < CultivarServerConfig.BED_BREED_HOLD.get()) {
+            if (plotMode == BedMode.BREED && nextToBreeder(server) && heldCycles++ < CultivarServerConfig.BED_BREED_HOLD.get()) {
                 return; // stay mature a little longer so the neighbouring frame can use us as a parent
             }
             heldCycles = 0;
@@ -376,6 +416,81 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             trellis.randomTick(server, above, random);
         }
         spendFertilizer(server, crop, random, above);
+    }
+
+    /**
+     * Breeding squares: in Breed mode, beds on one colour of a checkerboard (by position) carry grafting frames, so
+     * every frame touches producers on its sides. A bed with no plot neighbour beside it stays a producer.
+     */
+    private boolean isFrameSpot(BedMode plotMode) {
+        if (plotMode != BedMode.BREED || ((worldPosition.getX() + worldPosition.getZ()) & 1) == 0) {
+            return false;
+        }
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level != null && level.getBlockEntity(worldPosition.relative(d)) instanceof PlanterBedBlockEntity n
+                    && cachedNetwork().contains(n)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Turns the trellis above into a grafting frame ({@code toFrame}) or back into a plain trellis, one step a cycle:
+     * a cloche comes off first, a plant is banked as a seed (or harvested if ripe), then the frame is crossed with a
+     * stocked trellis, or uncrossed with its spare trellis going back to stock. Returns true if it did something.
+     */
+    private boolean reshape(ServerLevel server, BlockPos above, BlockState trellis, CropBlockEntity crop, boolean toFrame) {
+        if (trellis.getValue(TrellisBlock.CLOCHE)) {
+            server.setBlock(above, trellis.setValue(TrellisBlock.CLOCHE, false), Block.UPDATE_ALL);
+            restock(server, above, new ItemStack(trellis.getValue(TrellisBlock.CLOCHE_TYPE).item()), CLOCHE);
+            return true;
+        }
+        if (crop.hasPlant()) {
+            if (crop.isMature() && hasOutputRoom()) {
+                List<ItemStack> drops = new ArrayList<>();
+                crop.harvest(drops::add);
+                drops.forEach(d -> output(server, above, d));
+            }
+            if (crop.hasPlant()) {
+                offerSeed(crop.seedStack());
+                crop.uproot();
+            }
+            return true;
+        }
+        if (toFrame) {
+            Slot t = equipment(TRELLIS);
+            if (t == null) {
+                return false; // no trellis to cross with: stay a plain trellis (and a producer) for now
+            }
+            t.bed().inventory.extractItem(t.index(), 1, false);
+            server.setBlock(above, trellis.setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
+        } else {
+            server.setBlock(above, trellis.setValue(TrellisBlock.CROSS, false), Block.UPDATE_ALL);
+            restock(server, above, new ItemStack(trellis.getBlock()), TRELLIS);
+            breeding = false;
+        }
+        return true;
+    }
+
+    /** Whether the plot stocks or grows {@code genome}'s species (else a child of it is a new species here). */
+    private boolean stocksSpecies(@Nullable Genome genome) {
+        if (genome == null || level == null) {
+            return false;
+        }
+        for (PlanterBedBlockEntity bed : cachedNetwork()) {
+            for (int i = SEEDS; i < SEEDS + SEED_SLOTS; i++) {
+                Optional<Genome> g = TrellisBlock.genomeFor(bed.inventory.getStackInSlot(i), level);
+                if (g.isPresent() && g.get().species().is(genome.species())) {
+                    return true;
+                }
+            }
+            if (level.getBlockEntity(bed.worldPosition.above()) instanceof CropBlockEntity c && !c.isCross() && c.hasPlant()
+                    && c.genome() != null && c.genome().species().is(genome.species())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -632,7 +747,6 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         tag.put("Inventory", inventory.serializeNBT(registries));
         tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
         tag.putBoolean("Breeding", breeding);
-        tag.putBoolean("Dismantling", dismantling);
         if (soil != null) {
             tag.put("Soil", NbtUtils.writeBlockState(soil));
         }
@@ -655,7 +769,9 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
         tank.readFromNBT(registries, tag.getCompound("Tank"));
         breeding = tag.getBoolean("Breeding");
-        dismantling = tag.getBoolean("Dismantling");
+        if (tag.getBoolean("Dismantling") && mode != null) { // saves from before modes: the wrench toggle
+            mode.value = BedMode.DISMANTLE.ordinal();
+        }
         cycleProgress = tag.getFloat("CycleProgress");
         readClientState(tag, registries);
     }
@@ -676,7 +792,6 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                 tank.readFromNBT(registries, tag.getCompound("Tank"));
             }
             breeding = tag.getBoolean("Breeding");
-            dismantling = tag.getBoolean("Dismantling");
         }
         return !java.util.Objects.equals(oldSoil, soil) || oldWater != syncedWater;
     }
@@ -750,9 +865,9 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             }
         }
         tooltip.add(Component.translatable("cultivar.bed.plot", plot.size(), breeders).withStyle(ChatFormatting.GOLD));
-        if (isPlotDismantling()) {
-            tooltip.add(Component.translatable("cultivar.bed.dismantling").withStyle(ChatFormatting.RED));
-        } else if (isPlotPowered()) {
+        tooltip.add(Component.translatable("cultivar.bed.mode.line", Component.translatable(plotMode().getTranslationKey()))
+                .withStyle(plotMode() == BedMode.DISMANTLE ? ChatFormatting.RED : ChatFormatting.AQUA));
+        if (isPlotPowered()) {
             tooltip.add(Component.translatable("cultivar.bed.paused").withStyle(ChatFormatting.YELLOW));
         }
         tooltip.add(Component.translatable("cultivar.bed.soil", soil == null
