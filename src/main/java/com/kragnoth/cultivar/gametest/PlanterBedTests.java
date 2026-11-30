@@ -131,7 +131,10 @@ public final class PlanterBedTests {
     @GameTest(template = "empty")
     public static void bedUpgradesToBetterSeedsAndBanksBredChildren(GameTestHelper h) {
         var level = h.getLevel();
-        BlockPos producer = new BlockPos(1, 1, 1), breeder = new BlockPos(2, 1, 1);
+        // Breed mode puts frames on the odd squares of a checkerboard (by world position): pick the breeder by parity.
+        BlockPos first = new BlockPos(1, 1, 1), second = new BlockPos(2, 1, 1);
+        boolean firstOdd = ((h.absolutePos(first).getX() + h.absolutePos(first).getZ()) & 1) == 1;
+        BlockPos breeder = firstOdd ? first : second, producer = firstOdd ? second : first;
         for (BlockPos p : new BlockPos[]{producer, breeder}) {
             h.setBlock(p, PlanterBedModule.BED.get());
             ((PlanterBedBlockEntity) h.getBlockEntity(p)).setSoil(Blocks.FARMLAND.defaultBlockState());
@@ -142,6 +145,8 @@ public final class PlanterBedTests {
         CropBlockEntity prodCrop = (CropBlockEntity) h.getBlockEntity(producer.above());
         CropBlockEntity breedCrop = (CropBlockEntity) h.getBlockEntity(breeder.above());
 
+        prod.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        prodCrop.plant(wheat(h, 2), 7); // the parent beside the frame: its child is wheat too, so it competes for stock
         // Breeder: a grafting frame the bed adopts and re-arms after a child is born.
         h.setBlock(breeder.above(), h.getBlockState(breeder.above()).setValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS, true));
         breed.work(level, false);
@@ -152,13 +157,12 @@ public final class PlanterBedTests {
         breed.work(level, false);
         h.assertTrue(h.getBlockState(breeder.above()).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS), "frame re-armed");
 
-        // Producer: mature low-Gain wheat; the stock now holds the bred Gain 9 seed. Harvest swaps it in.
-        prodCrop.plant(wheat(h, 2), 7);
+        // Producer: mature low-Gain wheat; the stock now holds the bred Gain 9 seed, which replaces it.
         for (int i = 0; i < 60 && prodCrop.genome() != null
                 && com.kragnoth.cultivar.content.core.genetics.Genetics.expressed(prodCrop.genome(),
                 com.kragnoth.cultivar.content.core.CoreModule.GAIN.getKey(),
                 com.kragnoth.cultivar.content.core.genetics.Genetics.current()) == 2; i++) {
-            prod.work(level, false); // waits out the breeder hold, then harvests and upgrades
+            prod.work(level, false); // Breed mode: replants with the better seed at once
         }
         int gain = com.kragnoth.cultivar.content.core.genetics.Genetics.expressed(prodCrop.genome(),
                 com.kragnoth.cultivar.content.core.CoreModule.GAIN.getKey(), com.kragnoth.cultivar.content.core.genetics.Genetics.current());

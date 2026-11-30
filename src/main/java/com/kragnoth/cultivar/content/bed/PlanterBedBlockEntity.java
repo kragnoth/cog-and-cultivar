@@ -317,7 +317,9 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         }
         var random = server.random;
         BlockState trellis = server.getBlockState(above);
-        if (frameSpot != trellis.getValue(TrellisBlock.CROSS) && !crop.isSegment() && !TrellisBlock.hasSegmentAbove(server, above)) {
+        // A child just born on this bed's frame (frame gone, plant there) is handled below, not reshaped.
+        boolean childWaiting = breeding && crop.hasPlant() && !trellis.getValue(TrellisBlock.CROSS);
+        if (!childWaiting && frameSpot != trellis.getValue(TrellisBlock.CROSS) && !TrellisBlock.hasSegmentAbove(server, above)) {
             if (reshape(server, above, trellis, crop, frameSpot)) {
                 return;
             }
@@ -363,7 +365,11 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                     output(server, above, child);
                 }
                 crop.uproot();
-                server.setBlock(above, server.getBlockState(above).setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
+                if (frameSpot) {
+                    server.setBlock(above, server.getBlockState(above).setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
+                } else {
+                    breeding = false; // not a breeding square (any more): leave a plain trellis to grow on
+                }
                 return;
             }
             breeding = false; // the frame was taken down by hand
