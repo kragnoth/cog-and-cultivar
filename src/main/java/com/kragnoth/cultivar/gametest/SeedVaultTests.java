@@ -36,7 +36,7 @@ public final class SeedVaultTests {
     /** Identical seeds count up in one entry; the best assayed seed comes out first, then the largest unassayed pile. */
     @GameTest(template = "empty")
     public static void storageCountsAndRanks(GameTestHelper h) {
-        Holder<Plant> wheat = plant(h, "wheat"), carrots = plant(h, "carrots");
+        Holder<Plant> wheat = plant(h, "wheat"), carrots = plant(h, "carrot");
         Genome plain = Genome.base(wheat);
         Genome good = plain.with(CoreModule.GAIN.getKey(), AllelePair.of(8, 8)).with(CoreModule.GROWTH.getKey(), AllelePair.of(7, 7));
         VaultStorage s = new VaultStorage(() -> {});
