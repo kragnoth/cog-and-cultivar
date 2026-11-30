@@ -130,8 +130,6 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     private com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<BedMode> mode;
     /** This bed's trellis is a grafting frame the bed keeps re-arming (set when it sees a cross above). */
     private boolean breeding;
-    /** Cycles the crop above has been held mature for a neighbouring breeder. */
-    private int heldCycles;
 
     public PlanterBedBlockEntity(BlockPos pos, BlockState state) {
         super(PlanterBedModule.BED_BE.get(), pos, state);
@@ -389,11 +387,28 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                 return;
             }
         }
-        if (crop.isMature()) {
-            if (plotMode == BedMode.BREED && nextToBreeder(server) && heldCycles++ < CultivarServerConfig.BED_BREED_HOLD.get()) {
-                return; // stay mature a little longer so the neighbouring frame can use us as a parent
+        if (plotMode == BedMode.BREED) {
+            // Breeding works on parents, not crops: never harvest (a ripe plant stays a parent for the frames beside
+            // it), and as soon as the stock holds a better seed of this species, replant with it. The old plant goes
+            // back to stock as a seed (or out, if the stock has better ones).
+            Genome current = crop.genome();
+            Optional<Slot> better = current == null ? Optional.empty() : bestSeed(current);
+            if (better.isPresent()) {
+                ItemStack old = crop.seedStack();
+                crop.uproot();
+                plantFrom(crop, better.get());
+                offerSeed(old);
+                return;
             }
-            heldCycles = 0;
+            if (!crop.isMature()) {
+                if (watered && random.nextInt(CultivarServerConfig.BED_GROWTH_ODDS.get()) == 0) {
+                    trellis.randomTick(server, above, random);
+                }
+                spendFertilizer(server, crop, random, above);
+            }
+            return;
+        }
+        if (crop.isMature()) {
             if (!hasOutputRoom()) {
                 return;
             }
@@ -594,15 +609,6 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                 return;
             }
         }
-    }
-
-    private boolean nextToBreeder(ServerLevel server) {
-        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            if (server.getBlockEntity(worldPosition.relative(d)) instanceof PlanterBedBlockEntity n && n.breeding) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** A seed slot in the plot: bed + slot index. */

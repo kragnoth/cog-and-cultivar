@@ -259,4 +259,32 @@ public final class PlanterBedTests {
                 + bedB.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 6, "and stocks the spare trellis");
         h.succeed();
     }
+
+    /** Breed mode never harvests: ripe plants stay as parents, and a better stocked seed of the species replants them. */
+    @GameTest(template = "empty")
+    public static void breedModeKeepsParentsAndUpgrades(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos, PlanterBedModule.BED.get());
+        h.setBlock(pos.above(), CropModule.TIMBER_TRELLIS.get());
+        PlanterBedBlockEntity bed = (PlanterBedBlockEntity) h.getBlockEntity(pos);
+        bed.setSoil(Blocks.FARMLAND.defaultBlockState());
+        bed.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(pos.above());
+        var plain = wheat(h, 1);
+        crop.plant(plain, 7);
+        h.assertTrue(crop.isMature(), "a ripe wheat parent");
+        for (int i = 0; i < 5; i++) {
+            bed.work(level, false);
+        }
+        h.assertTrue(crop.isMature() && crop.genome() != null && crop.genome().equals(plain), "Breed mode leaves it unharvested");
+        for (int i = PlanterBedBlockEntity.OUT_START; i < PlanterBedBlockEntity.SLOTS; i++) {
+            h.assertTrue(bed.inventory.getStackInSlot(i).isEmpty(), "and makes no crops");
+        }
+        var better = wheat(h, 8);
+        bed.inventory.setStackInSlot(PlanterBedBlockEntity.SEEDS, com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(better));
+        bed.work(level, false);
+        h.assertTrue(crop.genome() != null && crop.genome().equals(better) && !crop.isMature(), "a better seed replants it at once");
+        h.succeed();
+    }
 }

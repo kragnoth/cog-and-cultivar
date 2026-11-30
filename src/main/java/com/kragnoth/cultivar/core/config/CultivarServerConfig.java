@@ -23,7 +23,6 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.IntValue BED_TICKS_PER_MB;
     public static final ModConfigSpec.IntValue BED_GROWTH_ODDS;
     public static final ModConfigSpec.IntValue BED_FERTILIZER_ODDS;
-    public static final ModConfigSpec.IntValue BED_BREED_HOLD;
     public static final ModConfigSpec.DoubleValue BED_WEED_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue BED_QUALITY_GAIN;
     public static final ModConfigSpec.DoubleValue BED_QUALITY_GROWTH;
@@ -177,8 +176,6 @@ public final class CultivarServerConfig {
                 .defineInRange("growthOdds", 20, 1, 10_000);
         BED_FERTILIZER_ODDS = b.comment("Each cycle, chance 1 in N to spend one fertilizer on a growing crop.")
                 .defineInRange("fertilizerOdds", 6, 1, 10_000);
-        BED_BREED_HOLD = b.comment("Cycles a mature crop next to a breeding bed waits before harvest, so the grafting frame can use it as a parent.")
-                .defineInRange("breedHoldCycles", 10, 0, 10_000);
         BED_WEED_MULTIPLIER = b.comment("Weeds on crops in a Planter Bed, relative to plain soil: 0 = none (a tended bed; any blight",
                         "already there is cleared), 1 = as on soil. Trial Beds never grow weeds.")
                 .defineInRange("weedMultiplier", 0.0, 0.0, 1.0);
