@@ -579,14 +579,29 @@ The original AgriCraft-derived notes below are kept for reference.
 - **Hands (every Cultivar machine):** right-click with an item loads the unit/plot; shift + empty hand takes items
   out (outputs first). Planter Bed soil comes out with a wrench.
 
-### 3.13 Seed Vault (storage, rebuilt) — dropped
+### 3.13 Seed Vault (rebuilt 2026-11-29)
 
-> **Dropped:** seeds stack per genome, Create item vaults and the stock system store them, and the Phase 3 filter attributes (species, stat ≥ N, assayed) do the sorting.
+One **Seed Vault** block: an oak seed-merchant's cabinet, two blocks tall (placed from one item), 3 x 3 small drawers
+per half with brass label plates and iron cup pulls. No multiblock, no desk controller.
 
+- **Storage:** counted genomes, `(genome, assayed) → long`. Identical seeds never take extra room; the cap is on
+  *distinct* seeds (`seed_vault.maxGenomes`, default 4096), which bounds save size and network data. Seeds carrying any
+  other component (a name, say) are refused rather than stripped.
+- **Ranking:** assayed seeds by `SeedQuality.score` (the beds' weighted stats); the best is pulled first, ties to the
+  larger pile. Unassayed seeds are unranked (their stats are unknown) and come after every assayed one.
+- **Hands:** right-click with seeds files them; a second click within half a second files every seed in the inventory.
+  Sneak + empty hand takes a stack of the best seed of the most-stocked species. Empty hand opens the screen.
+- **Screen:** species tiles with totals (search box, paging). Click a species → its assayed seeds, one row per
+  distinct seed with the four stats and its count, sortable (best overall, each stat, most stocked), plus the
+  unassayed pile. Click a row for a stack, shift for one; right-click a species tile for its best stack (shift: one).
+  An input slot and shift-click from the inventory fill it.
+- **Scale:** the block's update tag is a summary only (top 18 species for the drawer labels, total, species count).
+  The screen gets the species list and one page of 7 rows, only while open and only when the store changed.
+- **Automation:** `IItemHandler` on both halves: one slot per species holding its best seed (so a filtered funnel picks
+  the species), plus a final insert-only slot. Comparator reads fullness (distinct seeds / cap).
+- **Labels:** the front's 18 drawer plates show the most-stocked species' seed icons (renderer, within 24 blocks).
 
-- **Card-Catalogue Cabinet** blocks, each with 8 drawers. Each drawer locks to a species and stores unlimited seeds keyed by genome (counts per unique genome).
-- Adjacent cabinets merge into one vault. A **Vault Desk** controller provides the GUI: filter by species, sort by stat, show assay data.
-- Exposes `IItemHandler` (paged virtual slots) so Create funnels, stock links and packagers can pull "best seed of species X".
+Later: a junk button (void seeds below a stat threshold).
 
 ### 3.14 Livestock Trough (Animal genes, re-framed) — dropped
 
@@ -764,7 +779,8 @@ Dependencies: Create `6.0.11`, Ponder `1.0.85` (`net.createmod.ponder`), Flywhee
 | **5 — Climate** ❌ dropped | Temperature added no gameplay; soils, the Sprinkler and the Bell Cloche already cover climate control. Left to addons via the API (see ARCHITECTURE.md "Extending from an addon") | — |
 | **Planter Bed** ✅ | End-stage breeding machine. Self-contained, pipe-fed (soil, ranked seed stock, fertilizer, trellis + cloche supply, 4000 mB water, 9 outputs); touching beds form one plot (shared capabilities, balanced water, plot-wide goggles + comparator). Needs rotation like a Mechanical Crafter (meshing cogwheels, speed scales with RPM, stress config). Places fed trellises itself and fits each crop the cloche its light needs (Shade, Lamp or Bell; swaps them when crops change); a wrench toggles dismantle mode (strips them back, pipes empty every slot); redstone pauses. Breeder beds (grafting frame above) bank newborn children as seeds and re-arm; producer beds plant the best seed, hold mature crops for neighbouring breeders, harvest, and upgrade to better seeds of the same species. Ranking = weighted stats (config) | A self-improving plot fed only by pipes |
 | **Trial Bed** ✅ | Research plot (brass casing): touching Trial Beds grow and cross their stocked seeds for real with every limiter removed (ideal soil host: no requirements, weeds or mutation habitats). Free trellises in a checkerboard: producers plant random stocked species (spending a seed), hold mature to parent, then rotate; frames breed, and a child of a new species records that mutation in the Ledger. Bonus: every N minutes (config, default 5) a roll at a configurable chance (default 5% for a full 9×9, scaled by plot size) discovers a random untested mutation whose parents are both stocked, records parents + child in the plot's Ledger (recipe appears), and spends one seed of each parent. Inputs: seeds + Ledger; output: the Ledger | A 9×9 fills a Ledger over time |
-| **6 — Content** (slimmed) | **Ore-blooms** ✅ (22 blooms incl. 12 low-value stepping stones, data-only, drop `create:crushed_raw_*` and gems), **habitat blight variants** ✅ (9, data-driven `habitat`). Derelict Conservatories ✅ (greenhouse + lean-to ruins, decay processor, loot). Optional: Wall Trellis. Dropped: Brass Apiary, Seed Vault, Livestock Trough/fodder genes, Ore Petals, Brassleaf gating | Pack-ready |
+| **Seed Vault** | One two-tall cabinet storing any amount of seeds as counted genomes, best first; species screen with ranked detail pages; per-species automation slots; drawer labels (§3.13) | 100k seeds of 40 species open instantly and the best comes out first |
+| **6 — Content** (slimmed) | **Ore-blooms** ✅ (22 blooms incl. 12 low-value stepping stones, data-only, drop `create:crushed_raw_*` and gems), **habitat blight variants** ✅ (9, data-driven `habitat`). Derelict Conservatories ✅ (greenhouse + lean-to ruins, decay processor, loot). Optional: Wall Trellis. Dropped: Brass Apiary, Livestock Trough/fodder genes, Ore Petals, Brassleaf gating | Pack-ready |
 | **Later — Optional compat** | Serene Seasons (`cultivar:season` growth condition; cloche/conservatory season immunity), loaded only when the mod is present | No effect or cost without the mod |
 | **7 — Polish** | Excalibur-based asset pass (blooms ✅, blights ✅), sounds ✅ (vanilla/Create events), advancements ✅, Ponder scenes ✅ (spreading, stats, crossbreeding, assaying, field crops, cloches, Olla, Sprinkler, Planter Beds, Trial Beds), JEI ✅ / EMI categories, Jade | Release |
 

@@ -1,0 +1,218 @@
+package com.kragnoth.cultivar.content.vault;
+
+import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Seed Vault: a two-block-tall seed merchant's cabinet, placed from one item like a door. The lower half holds the
+ * {@link SeedVaultBlockEntity}; the upper half forwards every interaction to it.
+ *
+ * <p>Hands: right-click with seeds puts them in (click again quickly to put in every seed you carry); right-click with
+ * an empty hand opens the vault; sneak + right-click with an empty hand takes the best stack of the most-stocked
+ * species (the machine rule: outputs come out).
+ */
+public class SeedVaultBlock extends BaseEntityBlock {
+    public static final MapCodec<SeedVaultBlock> CODEC = simpleCodec(SeedVaultBlock::new);
+    public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
+    public static final net.minecraft.world.level.block.state.properties.DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    /** Ticks after a hand insert during which another click puts in every seed you carry. */
+    private static final int DOUBLE_CLICK = 10;
+
+    public SeedVaultBlock(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(HALF, DoubleBlockHalf.LOWER).setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(HALF, FACING);
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    // ---------------------------------------------------------------- two halves
+
+    @Override
+    public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockPos pos = context.getClickedPos();
+        Level level = context.getLevel();
+        if (pos.getY() >= level.getMaxBuildHeight() - 1 || !level.getBlockState(pos.above()).canBeReplaced(context)) {
+            return null;
+        }
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        DoubleBlockHalf half = state.getValue(HALF);
+        boolean towardOther = dir == (half == DoubleBlockHalf.LOWER ? Direction.UP : Direction.DOWN);
+        if (towardOther && !(neighbor.is(this) && neighbor.getValue(HALF) != half)) {
+            return Blocks.AIR.defaultBlockState(); // the other half is gone
+        }
+        return super.updateShape(state, dir, neighbor, level, pos, neighborPos);
+    }
+
+    @Override
+    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        if (state.getValue(HALF) == DoubleBlockHalf.LOWER) {
+            return true;
+        }
+        BlockState below = level.getBlockState(pos.below());
+        return below.is(this) && below.getValue(HALF) == DoubleBlockHalf.LOWER;
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        // Breaking the top in creative must not drop the bottom (the bottom carries the loot and the contents).
+        if (!level.isClientSide() && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
+            BlockPos below = pos.below();
+            if (level.getBlockState(below).is(this)) {
+                level.setBlock(below, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    public static BlockPos lower(BlockPos pos, BlockState state) {
+        return state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos;
+    }
+
+    public static @Nullable SeedVaultBlockEntity vault(BlockGetter level, BlockPos pos, BlockState state) {
+        return level.getBlockEntity(lower(pos, state)) instanceof SeedVaultBlockEntity v ? v : null;
+    }
+
+    // ---------------------------------------------------------------- block entity
+
+    @Override
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return state.getValue(HALF) == DoubleBlockHalf.LOWER ? new SeedVaultBlockEntity(pos, state) : null;
+    }
+
+    @Override
+    public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return level.isClientSide() ? null : createTickerHelper(type, VaultModule.VAULT_BE.get(), (l, p, s, be) -> be.serverTick());
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SeedVaultBlockEntity vault) {
+            vault.dropContents();
+        }
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        SeedVaultBlockEntity v = vault(level, pos, state);
+        return v == null ? 0 : v.comparatorSignal();
+    }
+
+    // ---------------------------------------------------------------- hands
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand hand, BlockHitResult hit) {
+        if (!(stack.getItem() instanceof CultivarSeedItem)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        SeedVaultBlockEntity vault = vault(level, pos, state);
+        if (vault == null) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!level.isClientSide()) {
+            int before = stack.getCount();
+            player.setItemInHand(hand, vault.storage.insert(stack, false));
+            boolean all = level.getGameTime() - vault.lastInsert <= DOUBLE_CLICK;
+            if (all) { // second click: every Cultivar seed in the inventory
+                var inv = player.getInventory();
+                for (int i = 0; i < inv.getContainerSize(); i++) {
+                    ItemStack s = inv.getItem(i);
+                    if (s.getItem() instanceof CultivarSeedItem) {
+                        inv.setItem(i, vault.storage.insert(s, false));
+                    }
+                }
+            }
+            vault.lastInsert = level.getGameTime();
+            if (all || player.getItemInHand(hand).getCount() != before) {
+                level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.6f, all ? 1.0f : 1.2f);
+            } else {
+                player.displayClientMessage(Component.translatable("cultivar.vault.full"), true);
+            }
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        SeedVaultBlockEntity vault = vault(level, pos, state);
+        if (vault == null) {
+            return InteractionResult.PASS;
+        }
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
+        }
+        if (player.isShiftKeyDown()) {
+            ItemStack out = vault.takeTopBest(false);
+            if (!out.isEmpty()) {
+                player.getInventory().placeItemBackInInventory(out);
+                level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.4f, 1f);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        BlockPos lower = lower(pos, state);
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new VaultMenu(id, inv, lower),
+                Component.translatable("block.cultivar.seed_vault")), buf -> buf.writeBlockPos(lower));
+        level.playSound(null, pos, SoundEvents.CHISELED_BOOKSHELF_PICKUP, SoundSource.BLOCKS, 0.6f, 1f);
+        return InteractionResult.SUCCESS;
+    }
+}

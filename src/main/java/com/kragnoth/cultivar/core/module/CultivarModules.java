@@ -32,6 +32,7 @@ public final class CultivarModules {
             com.kragnoth.cultivar.content.devtest.DevTestModule::new,
             PlanterBedModule::new,
             com.kragnoth.cultivar.content.trial.TrialModule::new,
+            com.kragnoth.cultivar.content.vault.VaultModule::new,
             PackToolsModule::new,
             CreateModule::new
     );

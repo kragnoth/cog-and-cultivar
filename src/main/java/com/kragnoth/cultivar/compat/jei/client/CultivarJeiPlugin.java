@@ -223,6 +223,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
         info(registration, ClocheModule.SHADE_CLOCHE.get(), "shade_cloche");
         info(registration, ClocheModule.LAMP_CLOCHE.get(), "lamp_cloche");
         info(registration, LedgerModule.LEDGER.get(), "botanical_ledger");
+        info(registration, com.kragnoth.cultivar.content.vault.VaultModule.VAULT_ITEM.get(), "seed_vault");
         info(registration, CropModule.TIMBER_TRELLIS.get(), "trellis");
         info(registration, CropModule.IRON_TRELLIS.get(), "trellis");
     }

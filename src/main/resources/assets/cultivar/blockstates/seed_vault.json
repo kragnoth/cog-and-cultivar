@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "cultivar:block/seed_vault_lower"
+    },
+    "facing=east,half=lower": {
+      "model": "cultivar:block/seed_vault_lower",
+      "y": 90
+    },
+    "facing=south,half=lower": {
+      "model": "cultivar:block/seed_vault_lower",
+      "y": 180
+    },
+    "facing=west,half=lower": {
+      "model": "cultivar:block/seed_vault_lower",
+      "y": 270
+    },
+    "facing=north,half=upper": {
+      "model": "cultivar:block/seed_vault_upper"
+    },
+    "facing=east,half=upper": {
+      "model": "cultivar:block/seed_vault_upper",
+      "y": 90
+    },
+    "facing=south,half=upper": {
+      "model": "cultivar:block/seed_vault_upper",
+      "y": 180
+    },
+    "facing=west,half=upper": {
+      "model": "cultivar:block/seed_vault_upper",
+      "y": 270
+    }
+  }
+}

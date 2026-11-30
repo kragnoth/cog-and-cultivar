@@ -1,0 +1,124 @@
+package com.kragnoth.cultivar.gametest;
+
+import com.kragnoth.cultivar.Cultivar;
+import com.kragnoth.cultivar.api.CultivarRegistries;
+import com.kragnoth.cultivar.api.genetics.AllelePair;
+import com.kragnoth.cultivar.api.genetics.Genome;
+import com.kragnoth.cultivar.api.plant.Plant;
+import com.kragnoth.cultivar.content.core.CoreModule;
+import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
+import com.kragnoth.cultivar.content.vault.SeedVaultBlock;
+import com.kragnoth.cultivar.content.vault.SeedVaultBlockEntity;
+import com.kragnoth.cultivar.content.vault.VaultModule;
+import com.kragnoth.cultivar.content.vault.VaultStorage;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(Cultivar.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class SeedVaultTests {
+    private SeedVaultTests() {}
+
+    private static Holder<Plant> plant(GameTestHelper h, String id) {
+        return h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT)
+                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace(id)));
+    }
+
+    /** Identical seeds count up in one entry; the best assayed seed comes out first, then the largest unassayed pile. */
+    @GameTest(template = "empty")
+    public static void storageCountsAndRanks(GameTestHelper h) {
+        Holder<Plant> wheat = plant(h, "wheat"), carrots = plant(h, "carrots");
+        Genome plain = Genome.base(wheat);
+        Genome good = plain.with(CoreModule.GAIN.getKey(), AllelePair.of(8, 8)).with(CoreModule.GROWTH.getKey(), AllelePair.of(7, 7));
+        VaultStorage s = new VaultStorage(() -> {});
+
+        h.assertTrue(s.insert(CultivarSeedItem.of(plain).copyWithCount(64), false).isEmpty(), "unassayed wheat goes in");
+        h.assertTrue(s.insert(CultivarSeedItem.of(plain).copyWithCount(64), false).isEmpty(), "and stacks with itself");
+        h.assertTrue(s.insert(CultivarSeedItem.of(plain, true).copyWithCount(5), false).isEmpty(), "assayed wheat goes in");
+        h.assertTrue(s.insert(CultivarSeedItem.of(good, true).copyWithCount(3), false).isEmpty(), "good wheat goes in");
+        h.assertTrue(s.insert(CultivarSeedItem.of(Genome.base(carrots)).copyWithCount(2), false).isEmpty(), "carrots go in");
+        h.assertTrue(!s.insert(new ItemStack(Items.WHEAT_SEEDS), false).isEmpty(), "vanilla seeds are not Cultivar seeds");
+        ItemStack renamed = CultivarSeedItem.of(plain);
+        renamed.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("x"));
+        h.assertTrue(VaultStorage.keyOf(renamed) == null, "seeds carrying other data are refused rather than losing it");
+
+        h.assertTrue(s.distinct() == 4 && s.total() == 138, "four kinds, 138 seeds: " + s.distinct() + " / " + s.total());
+        h.assertTrue(s.species().getFirst().species().equals(wheat.unwrapKey().orElseThrow()), "most-stocked species first");
+
+        VaultStorage.Key best = s.best(wheat.unwrapKey().orElseThrow());
+        h.assertTrue(best != null && best.assayed() && best.genome().equals(good), "the best wheat is the good assayed one");
+        ItemStack out = s.extract(best, 64, false);
+        h.assertTrue(out.getCount() == 3 && out.has(CoreModule.ASSAYED.get()), "it comes out with its assay, all three");
+        best = s.best(wheat.unwrapKey().orElseThrow());
+        h.assertTrue(best != null && best.assayed() && best.genome().equals(plain), "then the plain assayed wheat");
+        s.extract(best, 64, false);
+        best = s.best(wheat.unwrapKey().orElseThrow());
+        h.assertTrue(best != null && !best.assayed() && s.count(best) == 128, "then the unassayed pile");
+        h.assertTrue(s.extract(best, 64, false).getCount() == 64, "a stack at most per take");
+        h.succeed();
+    }
+
+    /** The cap is on distinct seeds, never on count; saving and loading keeps every count. */
+    @GameTest(template = "empty")
+    public static void storageCapsKindsAndRoundTrips(GameTestHelper h) {
+        Holder<Plant> wheat = plant(h, "wheat");
+        VaultStorage s = new VaultStorage(() -> {});
+        int kinds = 0;
+        outer:
+        for (int a = 1; a <= 10; a++) {
+            for (int b = 1; b <= 10; b++) {
+                for (int c = 1; c <= 10; c++) {
+                    for (int d = 1; d <= 10; d++) {
+                        Genome g = Genome.base(wheat).with(CoreModule.GAIN.getKey(), AllelePair.of(a, a))
+                                .with(CoreModule.GROWTH.getKey(), AllelePair.of(b, b))
+                                .with(CoreModule.STRENGTH.getKey(), AllelePair.of(c, c))
+                                .with(CoreModule.VIGOUR.getKey(), AllelePair.of(d, d));
+                        if (!s.insert(CultivarSeedItem.of(g, true), false).isEmpty()) {
+                            break outer;
+                        }
+                        kinds++;
+                    }
+                }
+            }
+        }
+        h.assertTrue(kinds == VaultStorage.maxGenomes(), "stops at the cap: " + kinds);
+        VaultStorage.Key first = s.best(wheat.unwrapKey().orElseThrow());
+        for (int i = 0; i < 100; i++) {
+            h.assertTrue(s.insert(first.stack(64), false).isEmpty(), "a kind already held always fits");
+        }
+        long held = s.count(first);
+        VaultStorage copy = new VaultStorage(() -> {});
+        copy.load(s.save(h.getLevel().registryAccess()), h.getLevel().registryAccess());
+        h.assertTrue(copy.distinct() == s.distinct() && copy.total() == s.total() && copy.count(first) == held,
+                "the save keeps every kind and count");
+        h.succeed();
+    }
+
+    /** Placing from one item makes both halves; hoppers and pipes reach the store from either. */
+    @GameTest(template = "empty")
+    public static void vaultBlockStoresAndServesAutomation(GameTestHelper h) {
+        Holder<Plant> wheat = plant(h, "wheat");
+        BlockPos lower = new BlockPos(1, 1, 1), upper = lower.above();
+        h.setBlock(lower, VaultModule.VAULT.get().defaultBlockState());
+        h.setBlock(upper, VaultModule.VAULT.get().defaultBlockState().setValue(SeedVaultBlock.HALF, DoubleBlockHalf.UPPER));
+        SeedVaultBlockEntity be = (SeedVaultBlockEntity) h.getBlockEntity(lower);
+        var top = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, h.absolutePos(upper), null);
+        h.assertTrue(top != null, "the upper half exposes the store too");
+        h.assertTrue(top.insertItem(top.getSlots() - 1, CultivarSeedItem.of(Genome.base(wheat)).copyWithCount(40), false).isEmpty(),
+                "seeds go in through the insert slot");
+        var bottom = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, h.absolutePos(lower), null);
+        h.assertTrue(bottom.getSlots() == 2, "one slot per species plus the insert slot");
+        ItemStack pulled = bottom.extractItem(0, 64, false);
+        h.assertTrue(pulled.getCount() == 40 && be.storage.isEmpty(), "pulling slot 0 takes the wheat");
+        h.succeed();
+    }
+}
