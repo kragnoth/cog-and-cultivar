@@ -116,9 +116,14 @@ public final class SeedVaultTests {
         h.assertTrue(top.insertItem(top.getSlots() - 1, CultivarSeedItem.of(Genome.base(wheat)).copyWithCount(40), false).isEmpty(),
                 "seeds go in through the insert slot");
         var bottom = h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, h.absolutePos(lower), null);
-        h.assertTrue(bottom.getSlots() == 2, "one slot per species plus the insert slot");
-        ItemStack pulled = bottom.extractItem(0, 64, false);
-        h.assertTrue(pulled.getCount() == 40 && be.storage.isEmpty(), "pulling slot 0 takes the wheat");
+        Genome good = Genome.base(wheat).with(CoreModule.GAIN.getKey(), AllelePair.of(9, 9));
+        bottom.insertItem(0, CultivarSeedItem.of(good, true).copyWithCount(3), false);
+        h.assertTrue(bottom.getSlots() == 3, "one slot per kind of seed plus the insert slot: " + bottom.getSlots());
+        h.assertTrue(bottom.getStackInSlot(0).has(CoreModule.ASSAYED.get()) && bottom.getStackInSlot(0).getCount() == 3,
+                "the best seed comes first, with its real count");
+        h.assertTrue(bottom.getStackInSlot(1).getCount() == 40, "then the unassayed pile, its full count");
+        h.assertTrue(bottom.extractItem(0, 64, false).getCount() == 3, "pulling slot 0 takes the best seed");
+        h.assertTrue(bottom.extractItem(0, 64, false).getCount() == 40 && be.storage.isEmpty(), "then the rest");
         h.succeed();
     }
 

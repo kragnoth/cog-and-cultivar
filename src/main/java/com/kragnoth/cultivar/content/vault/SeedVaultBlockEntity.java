@@ -50,34 +50,27 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
     boolean dropSelf = true;
 
     /**
-     * Automation: one slot per species, each showing that species' best seed (so a Create funnel's filter finds the
-     * species it wants), plus a last slot that only accepts. Every slot takes inserts.
+     * Automation, and what storage buses (AE2, Tarbound) list: one slot per kind of seed with its real count, in
+     * {@link VaultStorage#ranked} order (species most-stocked first, each species best seed first), plus a last slot
+     * that only accepts. So a pipe pulling the first slot, or a funnel filtered to a species, gets the best seed, the
+     * same one a right-click in the screen gives. Every slot takes inserts.
      */
     public final IItemHandler automation = new IItemHandler() {
-        private List<VaultStorage.SpeciesTotal> cached = List.of();
-        private int cachedVersion = -1;
-
-        private List<VaultStorage.SpeciesTotal> species() {
-            if (cachedVersion != storage.version()) {
-                cached = storage.species();
-                cachedVersion = storage.version();
-            }
-            return cached;
+        private @Nullable VaultStorage.Key key(int slot) {
+            var list = storage.ranked();
+            return slot >= 0 && slot < list.size() ? list.get(slot) : null;
         }
 
         @Override
         public int getSlots() {
-            return species().size() + 1;
+            return storage.ranked().size() + 1;
         }
 
         @Override
         public @NotNull ItemStack getStackInSlot(int slot) {
-            var list = species();
-            if (slot >= list.size()) {
-                return ItemStack.EMPTY;
-            }
-            VaultStorage.Key best = storage.best(list.get(slot).species());
-            return best == null ? ItemStack.EMPTY : best.stack((int) Math.min(64, storage.count(best)));
+            VaultStorage.Key k = key(slot);
+            long n = k == null ? 0 : storage.count(k);
+            return n <= 0 ? ItemStack.EMPTY : k.stack((int) Math.min(Integer.MAX_VALUE, n));
         }
 
         @Override
@@ -87,17 +80,13 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
 
         @Override
         public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            var list = species();
-            if (slot >= list.size()) {
-                return ItemStack.EMPTY;
-            }
-            VaultStorage.Key best = storage.best(list.get(slot).species());
-            return best == null ? ItemStack.EMPTY : storage.extract(best, amount, simulate);
+            VaultStorage.Key k = key(slot);
+            return k == null ? ItemStack.EMPTY : storage.extract(k, amount, simulate);
         }
 
         @Override
         public int getSlotLimit(int slot) {
-            return 64;
+            return Integer.MAX_VALUE;
         }
 
         @Override
@@ -117,6 +106,9 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
 
     /** Server: at most one summary update per tick, however many seeds moved. */
     void serverTick() {
+        if (level != null && level.getGameTime() % 20 == 0) {
+            storage.reorder(); // let piles that grew or shrank settle into rank order, once a second at most
+        }
         if (syncQueued && level != null) {
             syncQueued = false;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);

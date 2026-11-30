@@ -7,7 +7,7 @@ are panelled oak, the top is oak planks; the models add a moulded cornice over t
 lower one.
 
 Writes textures/block/seed_vault/{front,side,top,trim}.png, models/block/seed_vault_{lower,upper}.json,
-models/item/seed_vault.json (the whole cabinet, both halves) and blockstates/seed_vault.json.
+textures/item/seed_vault.png + models/item/seed_vault.json (a flat front-view icon) and blockstates/seed_vault.json.
 
 Usage: python3 tools/art/gen_seed_vault.py [<assets/minecraft/textures dir>]
 """
@@ -144,22 +144,34 @@ json.dump(lower, open(f'{ASSETS}/models/block/seed_vault_lower.json', 'w'), inde
 json.dump(upper, open(f'{ASSETS}/models/block/seed_vault_upper.json', 'w'), indent=2)
 
 
-def lifted(el, dy):
-    e = json.loads(json.dumps(el))
-    e['from'][1] += dy
-    e['to'][1] += dy
-    return e
+def icon():
+    """Inventory icon: the cabinet seen from the front, flat. Cornice on top, 3 x 4 drawers, plinth."""
+    im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    edge, rail, lit = dark[0], dark[len(dark) // 4], dark[len(dark) * 2 // 3]
+    for x in range(2, 14):  # cornice, overhanging a pixel each side
+        im.putpixel((x, 0), lit)
+        im.putpixel((x, 1), rail)
+    for y in range(2, 15):
+        for x in range(3, 13):
+            im.putpixel((x, y), rail)
+    for x in range(3, 13):  # plinth
+        im.putpixel((x, 15), edge)
+    for y in range(2, 15):
+        im.putpixel((3, y), lit)
+        im.putpixel((12, y), edge)
+    for top in (3, 6, 9, 12):
+        for left in (4, 7, 10):
+            w = 2
+            for dx in range(w):
+                im.putpixel((left + dx, top), BRASS[4] if dx == 0 else BRASS[2])      # label plate
+                im.putpixel((left + dx, top + 1), shade(oak.getpixel((left + dx, top)), 0.74))
+            im.putpixel((left + 1, top + 1), shade(iron[0], 0.45))                    # pull
+    return im
 
 
-item = {'parent': 'block/block', 'textures': T,
-        'elements': lower['elements'] + [lifted(e, 16) for e in upper['elements']],
-        'display': {
-            'gui': {'rotation': [30, 225, 0], 'translation': [0, -3.2, 0], 'scale': [0.4, 0.4, 0.4]},
-            'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.18, 0.18, 0.18]},
-            'fixed': {'rotation': [0, 180, 0], 'translation': [0, -4, 0], 'scale': [0.35, 0.35, 0.35]},
-            'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 0, 0], 'scale': [0.25, 0.25, 0.25]},
-            'firstperson_righthand': {'rotation': [0, 45, 0], 'translation': [0, -2, 0], 'scale': [0.28, 0.28, 0.28]},
-            'firstperson_lefthand': {'rotation': [0, 225, 0], 'translation': [0, -2, 0], 'scale': [0.28, 0.28, 0.28]}}}
+os.makedirs(f'{ASSETS}/textures/item', exist_ok=True)
+icon().save(f'{ASSETS}/textures/item/seed_vault.png')
+item = {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'cultivar:item/seed_vault'}}
 os.makedirs(f'{ASSETS}/models/item', exist_ok=True)
 json.dump(item, open(f'{ASSETS}/models/item/seed_vault.json', 'w'), indent=2)
 

@@ -597,8 +597,10 @@ per half with brass label plates and iron cup pulls. No multiblock, no desk cont
   An input slot and shift-click from the inventory fill it.
 - **Scale:** the block's update tag is a summary only (top 18 species for the drawer labels, total, species count).
   The screen gets the species list and one page of 7 rows, only while open and only when the store changed.
-- **Automation:** `IItemHandler` on both halves: one slot per species holding its best seed (so a filtered funnel picks
-  the species), plus a final insert-only slot. Comparator reads fullness (distinct seeds / cap).
+- **Automation:** `IItemHandler` on both halves: one slot per kind of seed with its real count, species most-stocked
+  first and each species best seed first (the same ranking hands and the screen use), plus a final insert-only slot.
+  Storage buses (AE2, Tarbound) list every seed with its true total; a pipe or filtered funnel gets the best seed. The
+  slot order only changes when a kind appears or runs out, or once a second as piles shift. Comparator reads fullness (distinct seeds / cap).
 - **Breaking:** the vault drops itself, never loose seeds. Its seeds go into world save data (`VaultStash`) under an
   id; the item carries only that id and a summary (tooltip), so it costs nothing however full. Placing it restores
   them. Full vault items are fireproof and never despawn. Creative: an empty vault drops nothing (like a shulker).

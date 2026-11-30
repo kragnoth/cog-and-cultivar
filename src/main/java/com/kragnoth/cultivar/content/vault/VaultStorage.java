@@ -59,6 +59,11 @@ public final class VaultStorage {
     private final Runnable onChange;
     private long total;
     private int version;
+    /** Bumped when a kind of seed appears or runs out (or {@link #reorder} is called): the ranked layout must change. */
+    private int layoutVersion;
+    private boolean countsMoved;
+    private List<Key> ranked = List.of();
+    private int rankedVersion = -1;
 
     public VaultStorage(Runnable onChange) {
         this.onChange = onChange;
@@ -88,6 +93,9 @@ public final class VaultStorage {
             return stack;
         }
         if (!simulate) {
+            if (!counts.containsKey(key)) {
+                layoutVersion++;
+            }
             counts.merge(key, (long) stack.getCount(), Long::sum);
             total += stack.getCount();
             changed();
@@ -105,6 +113,7 @@ public final class VaultStorage {
         if (!simulate) {
             if (have == n) {
                 counts.remove(key);
+                layoutVersion++;
             } else {
                 counts.put(key, have - n);
             }
@@ -118,26 +127,56 @@ public final class VaultStorage {
         return counts.getOrDefault(key, 0L);
     }
 
-    /** The best seed of {@code species} (see class doc), or null if there is none. */
+    /**
+     * Seed order within a species, best first: assayed seeds by quality score (ties: the larger pile), then unassayed
+     * seeds by pile size. Everything that hands out "the best seed" (hands, the screen, automation) ranks by this.
+     */
+    private Comparator<Key> rank() {
+        return Comparator.<Key>comparingInt(k -> k.assayed() ? 0 : 1)
+                .thenComparing(Comparator.<Key>comparingDouble(k -> k.assayed() ? k.score() : 0).reversed())
+                .thenComparing(Comparator.<Key>comparingLong(this::count).reversed());
+    }
+
+    /** The best seed of {@code species} (see {@link #rank}), or null if there is none. */
     public @Nullable Key best(ResourceKey<Plant> species) {
-        Key bestAssayed = null, biggestRaw = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
-        for (var e : counts.entrySet()) {
-            Key k = e.getKey();
-            if (!k.species().equals(species)) {
-                continue;
-            }
-            if (k.assayed()) {
-                double s = k.score();
-                if (s > bestScore || (s == bestScore && e.getValue() > counts.get(bestAssayed))) {
-                    bestScore = s;
-                    bestAssayed = k;
-                }
-            } else if (biggestRaw == null || e.getValue() > counts.get(biggestRaw)) {
-                biggestRaw = k;
+        Key best = null;
+        Comparator<Key> rank = rank();
+        for (Key k : counts.keySet()) {
+            if (k.species().equals(species) && (best == null || rank.compare(k, best) < 0)) {
+                best = k;
             }
         }
-        return bestAssayed != null ? bestAssayed : biggestRaw;
+        return best;
+    }
+
+    /**
+     * Every kind of seed held: species most-stocked first, each species' seeds best first ({@link #rank}). Cached; the
+     * order is rebuilt when a kind appears or runs out, and by {@link #reorder} (counts alone shifting doesn't move
+     * slots under a pipe or storage bus mid-scan).
+     */
+    public List<Key> ranked() {
+        if (rankedVersion != layoutVersion) {
+            rankedVersion = layoutVersion;
+            countsMoved = false;
+            Map<ResourceKey<Plant>, List<Key>> by = new java.util.HashMap<>();
+            counts.keySet().forEach(k -> by.computeIfAbsent(k.species(), x -> new ArrayList<>()).add(k));
+            List<Key> out = new ArrayList<>(counts.size());
+            Comparator<Key> rank = rank();
+            for (SpeciesTotal s : species()) {
+                List<Key> keys = by.get(s.species());
+                keys.sort(rank);
+                out.addAll(keys);
+            }
+            ranked = out;
+        }
+        return ranked;
+    }
+
+    /** Re-sorts {@link #ranked} if counts moved since it was built (called now and then by the block). */
+    public void reorder() {
+        if (countsMoved) {
+            layoutVersion++;
+        }
     }
 
     /** The largest unassayed pile of {@code species}, or null. */
@@ -210,11 +249,13 @@ public final class VaultStorage {
     public void clear() {
         counts.clear();
         total = 0;
+        layoutVersion++;
         changed();
     }
 
     private void changed() {
         version++;
+        countsMoved = true;
         onChange.run();
     }
 
@@ -246,6 +287,7 @@ public final class VaultStorage {
                 }
             });
         }
+        layoutVersion++;
         version++;
     }
 }
