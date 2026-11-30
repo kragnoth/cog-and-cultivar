@@ -48,6 +48,7 @@ public final class AssayTests {
         }
         ItemStack out = be.automation.extractItem(SEED_OUT, 64, false);
         h.assertTrue(out.getCount() == 2 && out.has(CoreModule.ASSAYED.get()), "both seeds come out assayed");
+        h.assertTrue(!be.automation.insertItem(SEED_IN, out.copy(), true).isEmpty(), "assayed seeds are refused");
         h.assertTrue(CultivarSeedItem.statsVisible(out), "assayed seeds show stats");
         h.assertTrue(LedgerItem.data(be.inventory.getStackInSlot(LEDGER)).knows(wheatKey), "the ledger recorded wheat");
         h.succeed();

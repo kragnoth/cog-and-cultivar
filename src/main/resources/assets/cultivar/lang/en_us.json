@@ -467,7 +467,7 @@
   "block.cultivar.brass_assaying_engine.tooltip.behaviour2": "The whole unit _pauses_, keeping its progress.",
   "block.cultivar.chromatic_assaying_engine.tooltip.condition2": "When powered by Redstone",
   "block.cultivar.chromatic_assaying_engine.tooltip.behaviour2": "The whole unit _pauses_, keeping its progress.",
-  "jei.cultivar.info.assayer": "Reads a seed's genome so its stats show. Its cogwheel meshes with neighboring Assayers and cogwheels like a Mechanical Crafter's (a shaft from below works too). Touching Assayers, of any tier, form one unit that shares input, output and one Botanical Ledger; speed is RPM times the tier (andesite 1x, brass 2x, chromatic 4x). A Ledger in the unit records each species and sometimes its family tree. A redstone signal pauses the unit.",
+  "jei.cultivar.info.assayer": "Reads a seed's genome so its stats show. Its cogwheel meshes with neighboring Assayers and cogwheels like a Mechanical Crafter's (a shaft from below works too). Touching Assayers, of any tier, form one unit that shares input, output and one Botanical Ledger; speed is RPM times the tier (andesite 1x, brass 2x, chromatic 4x). A Ledger in the unit records each species and sometimes its family tree. Already-assayed seeds are refused, so a mixed pipe only feeds it new ones. A redstone signal pauses the unit.",
   "cultivar.bed.dismantling": "Dismantling: wrench to grow again",
   "cultivar.bed.paused": "Paused by redstone",
   "cultivar.bed.mode.dismantle": "Plot dismantling: trellises and cloches come back into stock; pipes can empty it",

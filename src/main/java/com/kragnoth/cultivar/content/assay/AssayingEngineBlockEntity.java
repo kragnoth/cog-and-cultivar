@@ -119,8 +119,9 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
         super(type, pos, state);
     }
 
+    /** Seeds and cuttings not yet assayed; already-assayed ones are refused, so pipes never feed them back in. */
     public static boolean isAssayable(ItemStack stack) {
-        return stack.has(CoreModule.GENOME.get())
+        return stack.has(CoreModule.GENOME.get()) && !stack.has(CoreModule.ASSAYED.get())
                 && (stack.getItem() instanceof CultivarSeedItem || stack.getItem() instanceof com.kragnoth.cultivar.content.tools.CuttingItem);
     }
 
