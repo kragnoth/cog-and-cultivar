@@ -618,14 +618,14 @@ public final class CultivarScenes {
 
         frame(scene, util.grid().at(3, 2, 2), true);
         crop(scene, util, util.grid().at(3, 2, 2), null, 1, 0);
-        scene.overlay().showText(90).text("Put a grafting frame on a bed and it becomes a breeder: children born there are banked as seeds for the plot.")
+        scene.overlay().showText(90).text("In Breed mode the plot sets grafting frames on a checkerboard by itself. Better children stay in stock; seeds of new species go to the outputs.")
                 .pointAt(util.vector().topOf(util.grid().at(3, 2, 2))).placeNearTarget();
         scene.idle(100);
 
         scene.overlay().showControls(util.vector().topOf(corner), Pointing.DOWN, 40).rightClick()
                 .withItem(new ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
         scene.idle(10);
-        scene.overlay().showText(100).text("Sneak-right-click with an empty hand to take outputs, then stock, then soil. A wrench switches the plot to dismantle; redstone pauses it.")
+        scene.overlay().showText(100).text("Sneak-right-click with an empty hand to take outputs, then stock, then soil. Holding a wrench, click the box on a bed's side to pick the plot's mode: Harvest, Breed or Dismantle. Redstone pauses it.")
                 .pointAt(util.vector().topOf(corner)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.markAsFinished();

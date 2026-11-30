@@ -241,23 +241,11 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
     }
 
     /**
-     * Beds don't rotate: the wrench flips the whole plot between growing and dismantling (strip trellises and cloches
-     * back into stock, bank plants as seeds, and let pipes empty every slot). Sneak-wrench picks the bed up.
+     * Beds don't rotate. With a wrench in hand a value box shows on each side: click it for the plot's mode (Harvest,
+     * Breed, Dismantle; see {@link BedMode}). Sneak-wrench still picks the bed up.
      */
     @Override
     public InteractionResult onWrenched(BlockState state, net.minecraft.world.item.context.UseOnContext context) {
-        Level level = context.getLevel();
-        if (!(level.getBlockEntity(context.getClickedPos()) instanceof PlanterBedBlockEntity bed)) {
-            return InteractionResult.PASS;
-        }
-        if (!level.isClientSide()) {
-            boolean dismantling = bed.toggleDismantling();
-            if (context.getPlayer() != null) {
-                context.getPlayer().displayClientMessage(Component.translatable(dismantling ? "cultivar.bed.mode.dismantle"
-                        : "cultivar.bed.mode.grow"), true);
-            }
-            level.playSound(null, context.getClickedPos(), SoundEvents.ITEM_FRAME_ROTATE_ITEM, SoundSource.BLOCKS, 1f, dismantling ? 0.8f : 1.2f);
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.PASS;
     }
 }

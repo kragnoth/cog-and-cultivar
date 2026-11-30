@@ -114,7 +114,8 @@ public final class PlanterBedTests {
                 "redstone only pauses the plot");
         h.setBlock(pos.east(), Blocks.AIR);
         bed.invalidatePowerForTests();
-        h.assertTrue(bed.toggleDismantling(), "a wrench puts the plot into dismantle mode");
+        bed.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.DISMANTLE);
+        h.assertTrue(bed.isPlotDismantling(), "the mode panel puts the plot into dismantle mode");
         bed.work(level, false);
         h.assertTrue(!h.getBlockState(pos.above()).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CLOCHE)
                 && !bed.inventory.getStackInSlot(PlanterBedBlockEntity.CLOCHE).isEmpty(), "dismantling takes the cloche back");
@@ -130,7 +131,10 @@ public final class PlanterBedTests {
     @GameTest(template = "empty")
     public static void bedUpgradesToBetterSeedsAndBanksBredChildren(GameTestHelper h) {
         var level = h.getLevel();
-        BlockPos producer = new BlockPos(1, 1, 1), breeder = new BlockPos(2, 1, 1);
+        // Breed mode puts frames on the odd squares of a checkerboard (by world position): pick the breeder by parity.
+        BlockPos first = new BlockPos(1, 1, 1), second = new BlockPos(2, 1, 1);
+        boolean firstOdd = ((h.absolutePos(first).getX() + h.absolutePos(first).getZ()) & 1) == 1;
+        BlockPos breeder = firstOdd ? first : second, producer = firstOdd ? second : first;
         for (BlockPos p : new BlockPos[]{producer, breeder}) {
             h.setBlock(p, PlanterBedModule.BED.get());
             ((PlanterBedBlockEntity) h.getBlockEntity(p)).setSoil(Blocks.FARMLAND.defaultBlockState());
@@ -141,6 +145,8 @@ public final class PlanterBedTests {
         CropBlockEntity prodCrop = (CropBlockEntity) h.getBlockEntity(producer.above());
         CropBlockEntity breedCrop = (CropBlockEntity) h.getBlockEntity(breeder.above());
 
+        prod.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        prodCrop.plant(wheat(h, 2), 7); // the parent beside the frame: its child is wheat too, so it competes for stock
         // Breeder: a grafting frame the bed adopts and re-arms after a child is born.
         h.setBlock(breeder.above(), h.getBlockState(breeder.above()).setValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS, true));
         breed.work(level, false);
@@ -151,13 +157,12 @@ public final class PlanterBedTests {
         breed.work(level, false);
         h.assertTrue(h.getBlockState(breeder.above()).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS), "frame re-armed");
 
-        // Producer: mature low-Gain wheat; the stock now holds the bred Gain 9 seed. Harvest swaps it in.
-        prodCrop.plant(wheat(h, 2), 7);
+        // Producer: mature low-Gain wheat; the stock now holds the bred Gain 9 seed, which replaces it.
         for (int i = 0; i < 60 && prodCrop.genome() != null
                 && com.kragnoth.cultivar.content.core.genetics.Genetics.expressed(prodCrop.genome(),
                 com.kragnoth.cultivar.content.core.CoreModule.GAIN.getKey(),
                 com.kragnoth.cultivar.content.core.genetics.Genetics.current()) == 2; i++) {
-            prod.work(level, false); // waits out the breeder hold, then harvests and upgrades
+            prod.work(level, false); // Breed mode: replants with the better seed at once
         }
         int gain = com.kragnoth.cultivar.content.core.genetics.Genetics.expressed(prodCrop.genome(),
                 com.kragnoth.cultivar.content.core.CoreModule.GAIN.getKey(), com.kragnoth.cultivar.content.core.genetics.Genetics.current());
@@ -224,5 +229,66 @@ public final class PlanterBedTests {
                     == com.kragnoth.cultivar.content.cloche.ClocheType.SHADE, "glowcap in bright light gets a Shade Cloche");
             h.succeed();
         });
+    }
+
+    /** Breed mode sets grafting frames on a checkerboard by itself; Harvest mode takes them down again. */
+    @GameTest(template = "empty")
+    public static void breedModePlacesFramesHarvestModeRemovesThem(GameTestHelper h) {
+        var level = h.getLevel();
+        var TB = com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS;
+        BlockPos a = new BlockPos(1, 1, 1), b = new BlockPos(2, 1, 1);
+        for (BlockPos p : new BlockPos[]{a, b}) {
+            h.setBlock(p, PlanterBedModule.BED.get());
+            h.setBlock(p.above(), Blocks.AIR);
+            ((PlanterBedBlockEntity) h.getBlockEntity(p)).setSoil(Blocks.FARMLAND.defaultBlockState());
+        }
+        PlanterBedBlockEntity bedA = (PlanterBedBlockEntity) h.getBlockEntity(a), bedB = (PlanterBedBlockEntity) h.getBlockEntity(b);
+        bedA.inventory.setStackInSlot(PlanterBedBlockEntity.TRELLIS, new ItemStack(CropModule.TIMBER_TRELLIS.get(), 8));
+        h.assertTrue(bedA.plotMode() == com.kragnoth.cultivar.content.bed.BedMode.HARVEST, "new plots start in Harvest");
+        bedA.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        h.assertTrue(bedB.plotMode() == com.kragnoth.cultivar.content.bed.BedMode.BREED, "the mode is plot-wide");
+        for (int i = 0; i < 3; i++) {
+            bedA.work(level, false);
+            bedB.work(level, false);
+        }
+        BlockPos frame = ((h.absolutePos(a).getX() + h.absolutePos(a).getZ()) & 1) == 1 ? a : b, producer = frame == a ? b : a;
+        h.assertTrue(h.getBlockState(frame.above()).getValue(TB), "the odd square gets a grafting frame");
+        h.assertTrue(!h.getBlockState(producer.above()).getValue(TB), "its neighbour stays a plain trellis to grow parents");
+        h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 5, "a frame costs two trellises");
+
+        bedA.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.HARVEST);
+        ((PlanterBedBlockEntity) h.getBlockEntity(frame)).work(level, false);
+        h.assertTrue(!h.getBlockState(frame.above()).getValue(TB), "Harvest takes the frame down to a plain trellis");
+        h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount()
+                + bedB.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 6, "and stocks the spare trellis");
+        h.succeed();
+    }
+
+    /** Breed mode never harvests: ripe plants stay as parents, and a better stocked seed of the species replants them. */
+    @GameTest(template = "empty")
+    public static void breedModeKeepsParentsAndUpgrades(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos, PlanterBedModule.BED.get());
+        h.setBlock(pos.above(), CropModule.TIMBER_TRELLIS.get());
+        PlanterBedBlockEntity bed = (PlanterBedBlockEntity) h.getBlockEntity(pos);
+        bed.setSoil(Blocks.FARMLAND.defaultBlockState());
+        bed.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(pos.above());
+        var plain = wheat(h, 1);
+        crop.plant(plain, 7);
+        h.assertTrue(crop.isMature(), "a ripe wheat parent");
+        for (int i = 0; i < 5; i++) {
+            bed.work(level, false);
+        }
+        h.assertTrue(crop.isMature() && crop.genome() != null && crop.genome().equals(plain), "Breed mode leaves it unharvested");
+        for (int i = PlanterBedBlockEntity.OUT_START; i < PlanterBedBlockEntity.SLOTS; i++) {
+            h.assertTrue(bed.inventory.getStackInSlot(i).isEmpty(), "and makes no crops");
+        }
+        var better = wheat(h, 8);
+        bed.inventory.setStackInSlot(PlanterBedBlockEntity.SEEDS, com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(better));
+        bed.work(level, false);
+        h.assertTrue(crop.genome() != null && crop.genome().equals(better) && !crop.isMature(), "a better seed replants it at once");
+        h.succeed();
     }
 }
