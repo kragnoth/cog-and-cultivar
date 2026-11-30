@@ -596,7 +596,7 @@ per half with brass label plates and iron cup pulls. No multiblock, no desk cont
   unassayed pile. Click a row for a stack, shift for one; right-click a species tile for its best stack (shift: one).
   An input slot and shift-click from the inventory fill it.
 - **Scale:** the block's update tag is a summary only (top 18 species for the drawer labels, total, species count).
-  The screen gets the species list and one page of 7 rows, only while open and only when the store changed.
+  The screen gets the species list and one page of 5 rows, only while open and only when the store changed.
 - **Automation:** `IItemHandler` on both halves: one slot per kind of seed with its real count, species most-stocked
   first and each species best seed first (the same ranking hands and the screen use), plus a final insert-only slot.
   Storage buses (AE2, Tarbound) list every seed with its true total; a pipe or filtered funnel gets the best seed. The

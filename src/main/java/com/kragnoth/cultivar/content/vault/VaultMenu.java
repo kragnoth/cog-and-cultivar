@@ -27,7 +27,7 @@ import java.util.Optional;
  */
 public class VaultMenu extends AbstractContainerMenu {
     /** Rows in a species' detail page. */
-    public static final int PAGE_ROWS = 7;
+    public static final int PAGE_ROWS = 5;
     public static final int INPUT_X = 152, INPUT_Y = 112;
 
     private final BlockPos pos;

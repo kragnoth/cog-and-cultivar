@@ -277,6 +277,11 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
         }
         var d = menu.detail;
         if (d != null) {
+            // The unassayed row has its own line under the ranked rows; check it first so it can always be clicked.
+            if (mx >= x0 && mx < leftPos + 168 && my >= topPos + 100 && my < topPos + 110 && d.unassayed() > 0) {
+                send(VaultPayloads.Action.Kind.TAKE_UNASSAYED, openSpecies, Optional.empty(), shift);
+                return true;
+            }
             int y = y0 + 22;
             for (var row : d.rows()) {
                 if (mx >= x0 && mx < leftPos + 168 && my >= y - 1 && my < y + ROW_H - 1) {
@@ -284,10 +289,6 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
                     return true;
                 }
                 y += ROW_H;
-            }
-            if (mx >= x0 && mx < leftPos + 168 && my >= topPos + 100 && my < topPos + 110 && d.unassayed() > 0) {
-                send(VaultPayloads.Action.Kind.TAKE_UNASSAYED, openSpecies, Optional.empty(), shift);
-                return true;
             }
             int pages = d.page().pages();
             if (pagerClick(mx, my, () -> detailPage = Math.max(0, detailPage - 1), () -> detailPage = Math.min(pages - 1, detailPage + 1))) {
