@@ -132,6 +132,11 @@ public class SeedVaultBlock extends BaseEntityBlock {
         return side != null && state.getValue(HALF) == DoubleBlockHalf.LOWER && side == state.getValue(FACING).getClockWise();
     }
 
+    /** The other marked face: the lower half's right side, seen from the front. Pulls only assayed seeds, best first. */
+    public static boolean isAssayedFace(BlockState state, @Nullable Direction side) {
+        return side != null && state.getValue(HALF) == DoubleBlockHalf.LOWER && side == state.getValue(FACING).getCounterClockWise();
+    }
+
     public static BlockPos lower(BlockPos pos, BlockState state) {
         return state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos;
     }

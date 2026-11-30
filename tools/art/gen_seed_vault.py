@@ -6,8 +6,8 @@ part (the block entity renderer draws the stored species' seed icon onto it) and
 are panelled oak, the top is oak planks; the models add a moulded cornice over the upper block and a plinth under the
 lower one.
 
-Writes textures/block/seed_vault/{front,side,side_unassayed,top,trim}.png (side_unassayed: the lower left side,
-where pipes pull unassayed seeds only), models/block/seed_vault_{lower,upper}.json,
+Writes textures/block/seed_vault/{front,side,side_unassayed,side_assayed,top,trim}.png (side_unassayed / side_assayed: the lower left / right sides,
+where pipes pull unassayed / assayed seeds only), models/block/seed_vault_{lower,upper}.json,
 textures/item/seed_vault.png + models/item/seed_vault.json (a flat front-view icon) and blockstates/seed_vault.json.
 
 Usage: python3 tools/art/gen_seed_vault.py [<assets/minecraft/textures dir>]
@@ -87,15 +87,19 @@ def side():
     return im
 
 
-def marked_side():
-    """The lower left side: the panel with a small brass plaque stamped '?', the face that gives unassayed seeds only."""
+QUESTION = ((7, 5), (8, 5), (9, 5), (9, 6), (8, 7), (9, 7), (8, 9))
+BANG = ((8, 5), (8, 6), (8, 7), (8, 9))
+
+
+def marked_side(glyph):
+    """A lower side panel with a small brass plaque: '?' (left: unassayed seeds only) or '!' (right: assayed only)."""
     im = side()
     for y in range(4, 11):
         for x in range(5, 11):
             edge = x == 5 or y == 4
             im.putpixel((x, y), BRASS[5] if edge else BRASS[1] if x == 10 or y == 10 else BRASS[3])
     ink = shade(dark[0], 0.7)
-    for x, y in ((7, 5), (8, 5), (9, 5), (9, 6), (8, 7), (9, 7), (8, 9)):  # '?'
+    for x, y in glyph:
         im.putpixel((x, y), ink)
     return im
 
@@ -113,12 +117,14 @@ def trim():
 os.makedirs(TEX, exist_ok=True)
 front().save(f'{TEX}/front.png')
 side().save(f'{TEX}/side.png')
-marked_side().save(f'{TEX}/side_unassayed.png')
+marked_side(QUESTION).save(f'{TEX}/side_unassayed.png')
+marked_side(BANG).save(f'{TEX}/side_assayed.png')
 trim().save(f'{TEX}/trim.png')
 oak.save(f'{TEX}/top.png')
 
 T = {'front': 'cultivar:block/seed_vault/front', 'side': 'cultivar:block/seed_vault/side',
-     'top': 'cultivar:block/seed_vault/top', 'marked': 'cultivar:block/seed_vault/side_unassayed', 'trim': 'cultivar:block/seed_vault/trim',
+     'top': 'cultivar:block/seed_vault/top', 'marked': 'cultivar:block/seed_vault/side_unassayed',
+     'marked_assayed': 'cultivar:block/seed_vault/side_assayed', 'trim': 'cultivar:block/seed_vault/trim',
      'particle': 'cultivar:block/seed_vault/side'}
 
 
@@ -138,6 +144,7 @@ def box(frm, to, tex='#trim'):
 
 lower_body = {'from': [0, 1, 0], 'to': [16, 16, 16], 'faces': faces(False, False)}
 lower_body['faces']['east'] = {'texture': '#marked'}  # the left side seen from the front (the front is north)
+lower_body['faces']['west'] = {'texture': '#marked_assayed'}  # the right side
 for d in lower_body['faces'].values():
     pass
 # The drawers fill the full front face; the body sits a pixel above the plinth, so remap its UVs to 0..16 regardless.

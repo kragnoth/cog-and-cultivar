@@ -96,20 +96,29 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
     };
 
     /**
-     * The lower half's left side (seen from the front, marked with a plaque): only unassayed seeds come out here, most
-     * first, so an Assayer line can pull from a mixed vault. Inserts work as on any side.
+     * The lower half's marked sides (seen from the front): left, a "?" plaque, gives unassayed seeds only (for Assayer
+     * lines); right, a "!" plaque, gives assayed seeds only, best first (for Planter Beds). Inserts work as on any side.
      */
-    public final IItemHandler unassayedOnly = new IItemHandler() {
+    public final IItemHandler unassayedOnly = new Filtered(false);
+    public final IItemHandler assayedOnly = new Filtered(true);
+
+    /** The ranked slots ({@link #automation}) narrowed to assayed or to unassayed seeds. */
+    private final class Filtered implements IItemHandler {
+        private final boolean assayed;
         private List<VaultStorage.Key> source = List.of();
-        private List<VaultStorage.Key> raw = List.of();
+        private List<VaultStorage.Key> keys = List.of();
+
+        Filtered(boolean assayed) {
+            this.assayed = assayed;
+        }
 
         private List<VaultStorage.Key> keys() {
             List<VaultStorage.Key> ranked = storage.ranked();
             if (ranked != source) {
                 source = ranked;
-                raw = ranked.stream().filter(k -> !k.assayed()).toList();
+                keys = ranked.stream().filter(k -> k.assayed() == assayed).toList();
             }
-            return raw;
+            return keys;
         }
 
         private @Nullable VaultStorage.Key key(int slot) {
@@ -149,7 +158,7 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
         public boolean isItemValid(int slot, @NotNull ItemStack stack) {
             return VaultStorage.keyOf(stack) != null;
         }
-    };
+    }
 
     public SeedVaultBlockEntity(BlockPos pos, BlockState state) {
         super(VaultModule.VAULT_BE.get(), pos, state);

@@ -5,6 +5,7 @@
     "side": "cultivar:block/seed_vault/side",
     "top": "cultivar:block/seed_vault/top",
     "marked": "cultivar:block/seed_vault/side_unassayed",
+    "marked_assayed": "cultivar:block/seed_vault/side_assayed",
     "trim": "cultivar:block/seed_vault/trim",
     "particle": "cultivar:block/seed_vault/side"
   },
@@ -63,7 +64,7 @@
           ]
         },
         "west": {
-          "texture": "#side",
+          "texture": "#marked_assayed",
           "uv": [
             0,
             0,

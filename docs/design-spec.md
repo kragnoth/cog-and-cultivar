@@ -601,7 +601,8 @@ per half with brass label plates and iron cup pulls. No multiblock, no desk cont
   first and each species best seed first (the same ranking hands and the screen use), plus a final insert-only slot.
   Storage buses (AE2, Tarbound) list every seed with its true total; a pipe or filtered funnel gets the best seed. The
   slot order only changes when a kind appears or runs out, or once a second as piles shift.
-  The lower half's left side (seen from the front, a brass "?" plaque) exposes unassayed seeds only, for Assayer lines. Comparator reads fullness (distinct seeds / cap).
+  The lower half's left side (seen from the front, a brass "?" plaque) exposes unassayed seeds only, for Assayer lines;
+  its right side (a "!" plaque) exposes assayed seeds only, best first, for Planter Beds. Ponder scene `seed_vault`. Comparator reads fullness (distinct seeds / cap).
 - **Breaking:** the vault drops itself, never loose seeds. Its seeds go into world save data (`VaultStash`) under an
   id; the item carries only that id and a summary (tooltip), so it costs nothing however full. Placing it restores
   them. Full vault items are fireproof and never despawn. Creative: an empty vault drops nothing (like a shulker).
