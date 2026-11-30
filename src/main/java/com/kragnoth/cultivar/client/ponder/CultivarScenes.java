@@ -692,4 +692,93 @@ public final class CultivarScenes {
         scene.idle(100);
         scene.markAsFinished();
     }
+
+    // ------------------------------------------------------------------------------------------------ seed vault
+
+    private static ItemStack vaultSeed(String id, int stats, boolean assayed) {
+        Genome g = genome(id, stats);
+        return g == null ? new ItemStack(Items.WHEAT_SEEDS)
+                : com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(g, assayed).copyWithCount(16);
+    }
+
+    /** One funnel pulls a seed out of the vault onto its depot. */
+    private static void pull(SceneBuilder scene, BlockPos funnel, BlockPos depot, Direction out, ItemStack seed) {
+        var create = new CreateSceneBuilder(scene);
+        create.world().flapFunnel(funnel, true);
+        create.world().createItemOnBeltLike(depot, out.getOpposite(), seed);
+    }
+
+    public static void seedVault(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("seed_vault", "Seed Vault");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos lower = util.grid().at(3, 1, 3), upper = util.grid().at(3, 2, 3);
+        scene.world().showSection(util.select().fromTo(3, 1, 3, 3, 2, 3), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90).text("A Seed Vault stores any number of seeds of every species. Identical seeds are counted, not stacked, so it never fills up with copies.")
+                .pointAt(util.vector().blockSurface(upper, Direction.SOUTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(100);
+
+        scene.overlay().showControls(util.vector().blockSurface(lower, Direction.SOUTH), Pointing.RIGHT, 40).rightClick()
+                .withItem(vaultSeed("minecraft:wheat", 1, false));
+        scene.idle(10);
+        scene.overlay().showText(90).text("Right-click with seeds to file them; click again quickly to file every seed you carry. An empty hand opens it.")
+                .pointAt(util.vector().blockSurface(lower, Direction.SOUTH)).placeNearTarget();
+        scene.idle(100);
+        scene.overlay().showText(110).text("The screen lists every species with its count. Click one to see its assayed seeds ranked by their stats; right-click it to take its best seeds.")
+                .pointAt(util.vector().blockSurface(upper, Direction.SOUTH)).placeNearTarget();
+        scene.idle(120);
+
+        // Any plain side: the best seed first.
+        BlockPos backFunnel = util.grid().at(3, 1, 2), backDepot = util.grid().at(3, 1, 1);
+        scene.world().showSection(util.select().fromTo(3, 1, 1, 3, 1, 2), Direction.DOWN);
+        scene.idle(15);
+        pull(scene, backFunnel, backDepot, Direction.NORTH, vaultSeed("minecraft:wheat", 8, true));
+        scene.overlay().showText(100).text("Funnels and pipes can pull from any side. A plain side hands out the best seed first: assayed seeds ranked by their stats, then the unassayed ones.")
+                .pointAt(util.vector().topOf(backDepot)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+
+        // The '?' side: unassayed only.
+        scene.rotateCameraY(90);
+        scene.idle(20);
+        BlockPos leftFunnel = util.grid().at(2, 1, 3), leftDepot = util.grid().at(1, 1, 3);
+        scene.overlay().chaseBoundingBoxOutline(PonderPalette.BLUE, "left",
+                new net.minecraft.world.phys.AABB(lower).contract(0.95, 0, 0), 100);
+        scene.overlay().showText(100).text("The lower side with the ? plaque, on the left seen from the front, gives unassayed seeds only.")
+                .pointAt(util.vector().blockSurface(lower, Direction.WEST)).placeNearTarget().colored(PonderPalette.BLUE).attachKeyFrame();
+        scene.idle(60);
+        scene.world().showSection(util.select().fromTo(1, 1, 3, 2, 1, 3), Direction.DOWN);
+        scene.idle(15);
+        pull(scene, leftFunnel, leftDepot, Direction.WEST, vaultSeed("minecraft:wheat", 1, false));
+        scene.idle(45);
+        scene.overlay().showText(100).text("Send these to your Assayers. Assayers refuse seeds that are already assayed, and their output can go straight back into any side of the vault.")
+                .pointAt(util.vector().topOf(leftDepot)).placeNearTarget();
+        scene.idle(110);
+
+        // The '!' side: assayed only, best first.
+        scene.rotateCameraY(180);
+        scene.idle(20);
+        BlockPos rightFunnel = util.grid().at(4, 1, 3), rightDepot = util.grid().at(5, 1, 3);
+        scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, "right",
+                new net.minecraft.world.phys.AABB(lower).contract(-0.95, 0, 0), 100);
+        scene.overlay().showText(100).text("The lower side with the ! plaque, on the right, gives assayed seeds only, best first.")
+                .pointAt(util.vector().blockSurface(lower, Direction.EAST)).placeNearTarget().colored(PonderPalette.GREEN).attachKeyFrame();
+        scene.idle(60);
+        scene.world().showSection(util.select().fromTo(4, 1, 3, 5, 1, 3), Direction.DOWN);
+        scene.idle(15);
+        pull(scene, rightFunnel, rightDepot, Direction.EAST, vaultSeed("minecraft:wheat", 8, true));
+        scene.idle(45);
+        scene.overlay().showText(110).text("Feed it to Planter Beds so they only get seeds with known stats. Filter the funnel to pick which species comes out.")
+                .pointAt(util.vector().topOf(rightDepot)).placeNearTarget();
+        scene.idle(120);
+
+        scene.rotateCameraY(90);
+        scene.idle(20);
+        scene.overlay().showText(100).text("Broken, the vault keeps its seeds inside. Place it again to get them all back.")
+                .pointAt(util.vector().blockSurface(upper, Direction.SOUTH)).placeNearTarget().attachKeyFrame();
+        scene.idle(110);
+        scene.markAsFinished();
+    }
 }

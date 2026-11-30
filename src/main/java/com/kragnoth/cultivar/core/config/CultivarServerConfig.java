@@ -38,6 +38,7 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.IntValue TRIAL_INTERVAL_MINUTES;
     public static final ModConfigSpec.DoubleValue TRIAL_STRESS;
     public static final ModConfigSpec.DoubleValue BED_STRESS;
+    public static final ModConfigSpec.IntValue VAULT_MAX_GENOMES;
     public static final ModConfigSpec.DoubleValue TRIAL_CHANCE;
     public static final ModConfigSpec.IntValue TRIAL_FULL_SIZE;
     public static final ModConfigSpec.BooleanValue TRIAL_CONSUMES_SEEDS;
@@ -157,6 +158,12 @@ public final class CultivarServerConfig {
                 .defineInRange("ticksPerMillibucket", 4, 1, 1200);
         SPRINKLER_BONEMEAL_CHANCE = b.comment("Chance per watered position to also apply a bone-meal effect (moss spreads, crops jump).")
                 .defineInRange("bonemealChance", 0.05, 0.0, 1.0);
+        b.pop();
+
+        b.push("seed_vault");
+        VAULT_MAX_GENOMES = b.comment("Most distinct seeds (genome + assayed or not) one Seed Vault holds. Identical seeds stack without",
+                        "limit, so this bounds save size and screen data, not seed count.")
+                .defineInRange("maxGenomes", 4096, 16, 65536);
         b.pop();
 
         b.push("planter_bed");

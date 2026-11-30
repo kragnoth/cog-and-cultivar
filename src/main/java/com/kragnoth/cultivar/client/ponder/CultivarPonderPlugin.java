@@ -39,6 +39,8 @@ public final class CultivarPonderPlugin implements PonderPlugin {
                 .addStoryBoard("sprinkler", CultivarScenes::sprinkler);
         h.forComponents(com.kragnoth.cultivar.content.bed.PlanterBedModule.BED_ITEM)
                 .addStoryBoard("planter_beds", CultivarScenes::planterBeds);
+        h.forComponents(com.kragnoth.cultivar.content.vault.VaultModule.VAULT_ITEM)
+                .addStoryBoard("seed_vault", CultivarScenes::seedVault);
         h.forComponents(com.kragnoth.cultivar.content.trial.TrialModule.TRIAL_BED_ITEM)
                 .addStoryBoard("trial_beds", CultivarScenes::trialBeds);
     }
