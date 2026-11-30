@@ -121,4 +121,37 @@ public final class SeedVaultTests {
         h.assertTrue(pulled.getCount() == 40 && be.storage.isEmpty(), "pulling slot 0 takes the wheat");
         h.succeed();
     }
+
+    /** Broken, the vault drops itself with its seeds filed away (no loose seeds); placing it again restores them. */
+    @GameTest(template = "empty")
+    public static void brokenVaultKeepsItsSeeds(GameTestHelper h) {
+        Holder<Plant> wheat = plant(h, "wheat");
+        BlockPos lower = new BlockPos(1, 1, 1);
+        var state = VaultModule.VAULT.get().defaultBlockState();
+        h.setBlock(lower, state);
+        h.setBlock(lower.above(), state.setValue(SeedVaultBlock.HALF, DoubleBlockHalf.UPPER));
+        SeedVaultBlockEntity be = (SeedVaultBlockEntity) h.getBlockEntity(lower);
+        for (int i = 0; i < 50; i++) {
+            be.storage.insert(CultivarSeedItem.of(Genome.base(wheat)).copyWithCount(64), false);
+        }
+        h.getLevel().destroyBlock(h.absolutePos(lower.above()), true); // break the top: the whole cabinet goes
+        h.assertBlockNotPresent(VaultModule.VAULT.get(), lower);
+        var drops = h.getEntities(net.minecraft.world.entity.EntityType.ITEM, lower, 3);
+        h.assertTrue(drops.size() == 1, "one item, no loose seeds: " + drops.size());
+        ItemStack item = drops.getFirst().getItem();
+        var contents = item.get(VaultModule.CONTENTS.get());
+        h.assertTrue(item.is(VaultModule.VAULT_ITEM.get()) && contents != null && contents.total() == 3200,
+                "the vault item carries its 3,200 seeds");
+
+        BlockPos again = new BlockPos(3, 1, 1);
+        h.setBlock(again, state);
+        VaultModule.VAULT.get().setPlacedBy(h.getLevel(), h.absolutePos(again), state, null, item);
+        SeedVaultBlockEntity placed = (SeedVaultBlockEntity) h.getBlockEntity(again);
+        h.assertTrue(placed.storage.total() == 3200, "placing it restores them");
+        BlockPos copy = new BlockPos(5, 1, 1);
+        h.setBlock(copy, state);
+        VaultModule.VAULT.get().setPlacedBy(h.getLevel(), h.absolutePos(copy), state, null, item.copy());
+        h.assertTrue(((SeedVaultBlockEntity) h.getBlockEntity(copy)).storage.isEmpty(), "a copy of the item restores nothing");
+        h.succeed();
+    }
 }

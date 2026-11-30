@@ -599,6 +599,9 @@ per half with brass label plates and iron cup pulls. No multiblock, no desk cont
   The screen gets the species list and one page of 7 rows, only while open and only when the store changed.
 - **Automation:** `IItemHandler` on both halves: one slot per species holding its best seed (so a filtered funnel picks
   the species), plus a final insert-only slot. Comparator reads fullness (distinct seeds / cap).
+- **Breaking:** the vault drops itself, never loose seeds. Its seeds go into world save data (`VaultStash`) under an
+  id; the item carries only that id and a summary (tooltip), so it costs nothing however full. Placing it restores
+  them. Full vault items are fireproof and never despawn. Creative: an empty vault drops nothing (like a shulker).
 - **Labels:** the front's 18 drawer plates show the most-stocked species' seed icons (renderer, within 24 blocks).
 
 Later: a junk button (void seeds below a stat threshold).

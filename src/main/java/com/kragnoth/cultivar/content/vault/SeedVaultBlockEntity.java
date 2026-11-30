@@ -15,6 +15,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -45,6 +46,8 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
     private boolean syncQueued;
     /** Game time of the last hand insert, for "click again to put in everything". */
     long lastInsert = Long.MIN_VALUE;
+    /** Cleared when a creative player breaks an empty vault, or once it has dropped. */
+    boolean dropSelf = true;
 
     /**
      * Automation: one slot per species, each showing that species' best seed (so a Create funnel's filter finds the
@@ -134,13 +137,24 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
         return list.isEmpty() ? ItemStack.EMPTY : takeBest(list.getFirst().species(), one);
     }
 
-    public void dropContents() {
-        if (level == null) {
+    /**
+     * The block was removed: drop one Seed Vault item that keeps the seeds (filed in {@link VaultStash}, the item holding
+     * only an id and a summary), whatever removed it (a player, an explosion). Never spills loose seeds.
+     */
+    void dropSelf() {
+        if (!(level instanceof ServerLevel server) || !dropSelf) {
             return;
         }
-        for (ItemStack s : storage.drain()) {
-            Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), s);
+        dropSelf = false;
+        ItemStack item = new ItemStack(VaultModule.VAULT_ITEM.get());
+        if (!storage.isEmpty()) {
+            long total = storage.total();
+            int species = storage.species().size();
+            java.util.UUID id = VaultStash.get(server.getServer()).put(storage.save(server.registryAccess()));
+            item.set(VaultModule.CONTENTS.get(), new VaultStash.Contents(id, total, species));
+            storage.clear();
         }
+        Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), item);
     }
 
     /** Comparator: how much of the genome cap is used. */

@@ -206,17 +206,11 @@ public final class VaultStorage {
     }
 
     /** Every stored seed as stacks of up to 64 (for dropping when broken). Large vaults drop a lot. */
-    public List<ItemStack> drain() {
-        List<ItemStack> out = new ArrayList<>();
-        counts.forEach((k, n) -> {
-            for (long left = n; left > 0; left -= 64) {
-                out.add(k.stack((int) Math.min(64, left)));
-            }
-        });
+    /** Empties the store (its seeds were saved elsewhere first). */
+    public void clear() {
         counts.clear();
         total = 0;
         changed();
-        return out;
     }
 
     private void changed() {

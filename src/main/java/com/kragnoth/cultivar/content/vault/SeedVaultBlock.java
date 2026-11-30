@@ -22,6 +22,8 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -85,6 +87,13 @@ public class SeedVaultBlock extends BaseEntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+        VaultStash.Contents contents = stack.get(VaultModule.CONTENTS.get());
+        if (contents != null && level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof SeedVaultBlockEntity vault) {
+            ListTag seeds = VaultStash.get(server.getServer()).take(contents.id());
+            if (seeds != null) { // null: a creative copy whose seeds were already placed elsewhere
+                vault.storage.load(seeds, level.registryAccess());
+            }
+        }
     }
 
     @Override
@@ -108,11 +117,11 @@ public class SeedVaultBlock extends BaseEntityBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        // Breaking the top in creative must not drop the bottom (the bottom carries the loot and the contents).
-        if (!level.isClientSide() && player.isCreative() && state.getValue(HALF) == DoubleBlockHalf.UPPER) {
-            BlockPos below = pos.below();
-            if (level.getBlockState(below).is(this)) {
-                level.setBlock(below, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        // Creative, like a shulker box: an empty vault drops nothing, a full one still drops itself with its seeds.
+        if (!level.isClientSide() && player.isCreative()) {
+            SeedVaultBlockEntity vault = vault(level, pos, state);
+            if (vault != null && vault.storage.isEmpty()) {
+                vault.dropSelf = false;
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -141,7 +150,7 @@ public class SeedVaultBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SeedVaultBlockEntity vault) {
-            vault.dropContents();
+            vault.dropSelf(); // the vault drops itself, seeds kept inside; the loot table is empty
         }
         super.onRemove(state, level, pos, newState, moving);
     }

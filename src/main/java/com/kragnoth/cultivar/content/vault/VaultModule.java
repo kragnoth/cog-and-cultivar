@@ -6,7 +6,7 @@ import com.kragnoth.cultivar.core.module.CultivarModule;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.DoubleHighBlockItem;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -37,8 +37,15 @@ public final class VaultModule implements CultivarModule {
     public static final DeferredBlock<SeedVaultBlock> VAULT = BLOCKS.register("seed_vault",
             () -> new SeedVaultBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
                     .noOcclusion().ignitedByLava()));
-    public static final DeferredItem<DoubleHighBlockItem> VAULT_ITEM = ITEMS.register("seed_vault",
-            () -> new DoubleHighBlockItem(VAULT.get(), new Item.Properties()));
+    public static final DeferredItem<SeedVaultItem> VAULT_ITEM = ITEMS.register("seed_vault",
+            () -> new SeedVaultItem(VAULT.get(), new Item.Properties().fireResistant()));
+
+    public static final DeferredRegister.DataComponents COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Cultivar.MOD_ID);
+    /** On a vault item broken with seeds inside: its stash entry and a summary. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<VaultStash.Contents>> CONTENTS =
+            COMPONENTS.registerComponentType("vault_contents",
+                    b -> b.persistent(VaultStash.Contents.CODEC).networkSynchronized(VaultStash.Contents.STREAM_CODEC));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SeedVaultBlockEntity>> VAULT_BE =
@@ -58,6 +65,7 @@ public final class VaultModule implements CultivarModule {
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
+        COMPONENTS.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent e) -> e.registerBlock(Capabilities.ItemHandler.BLOCK,
                 (level, pos, state, be, side) -> {
                     SeedVaultBlockEntity v = SeedVaultBlock.vault(level, pos, state);
