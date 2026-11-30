@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 public final class CultivarClient {
     /** Client module index. One line per feature that has client-side code. */
     static final List<Supplier<ClientModule>> MODULES = List.of(
+            com.kragnoth.cultivar.client.vault.VaultClientModule::new,
             CropClientModule::new,
             ToolsClientModule::new,
             LedgerClientModule::new,

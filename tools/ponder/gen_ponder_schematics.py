@@ -114,6 +114,18 @@ def planter_beds():
     return t
 
 
+def seed_vault():
+    """A Seed Vault facing south with a funnel + depot on its back, its '?' (left, west) and its '!' (right, east) side."""
+    t = Template(7, 3, 7)
+    plate(t, 7, 7, 'minecraft:smooth_stone')
+    t.set(3, 1, 3, 'cultivar:seed_vault[facing=south,half=lower]')
+    t.set(3, 2, 3, 'cultivar:seed_vault[facing=south,half=upper]')
+    for (fx, fz, facing), (dx, dz) in (((3, 2, 'north'), (3, 1)), ((2, 3, 'west'), (1, 3)), ((4, 3, 'east'), (5, 3))):
+        t.set(fx, 1, fz, f'create:andesite_funnel[extracting=true,facing={facing},powered=false,waterlogged=false]')
+        t.set(dx, 1, dz, 'create:depot')
+    return t
+
+
 def trial_beds():
     """A 3x3 Trial plot."""
     t = Template(5, 4, 5)
@@ -128,6 +140,7 @@ def trial_beds():
 
 for name, build in (('spreading', spreading), ('crop_stats', stats), ('crossbreeding', crossbreeding),
                     ('assaying', assaying), ('field_crops', field_crops), ('cloches', cloches), ('olla', olla),
-                    ('sprinkler', sprinkler), ('planter_beds', planter_beds), ('trial_beds', trial_beds)):
+                    ('sprinkler', sprinkler), ('planter_beds', planter_beds), ('trial_beds', trial_beds),
+                    ('seed_vault', seed_vault)):
     build().save(f'{OUT}/{name}.nbt')
 print('ponder schematics ok')
