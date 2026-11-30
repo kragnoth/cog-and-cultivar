@@ -4,6 +4,7 @@
     "front": "cultivar:block/seed_vault/front",
     "side": "cultivar:block/seed_vault/side",
     "top": "cultivar:block/seed_vault/top",
+    "marked": "cultivar:block/seed_vault/side_unassayed",
     "trim": "cultivar:block/seed_vault/trim",
     "particle": "cultivar:block/seed_vault/side"
   },
@@ -53,7 +54,7 @@
       ],
       "faces": {
         "east": {
-          "texture": "#side",
+          "texture": "#marked",
           "uv": [
             0,
             0,

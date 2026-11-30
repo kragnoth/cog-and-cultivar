@@ -127,6 +127,11 @@ public class SeedVaultBlock extends BaseEntityBlock {
         return super.playerWillDestroy(level, pos, state, player);
     }
 
+    /** The marked face: the lower half's left side, seen from the front. Pulls only unassayed seeds. */
+    public static boolean isUnassayedFace(BlockState state, @Nullable Direction side) {
+        return side != null && state.getValue(HALF) == DoubleBlockHalf.LOWER && side == state.getValue(FACING).getClockWise();
+    }
+
     public static BlockPos lower(BlockPos pos, BlockState state) {
         return state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos;
     }

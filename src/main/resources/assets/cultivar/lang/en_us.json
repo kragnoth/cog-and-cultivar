@@ -555,7 +555,7 @@
   "block.cultivar.seed_vault.tooltip.condition3": "Sneak + R-Click with empty hand",
   "block.cultivar.seed_vault.tooltip.behaviour3": "Takes a stack of the best seeds of the most-stocked species.",
   "block.cultivar.seed_vault.tooltip.condition4": "With pipes, hoppers and funnels",
-  "block.cultivar.seed_vault.tooltip.behaviour4": "Seeds go in from any side. Pulling takes each species' _best seed_; filter a funnel to pick the species.",
+  "block.cultivar.seed_vault.tooltip.behaviour4": "Seeds go in from any side. Pulling takes each species' _best seed_; filter a funnel to pick the species. The side with the _? plaque_ gives _unassayed seeds only_, for feeding Assayers.",
   "block.cultivar.seed_vault.tooltip.condition5": "When broken",
   "block.cultivar.seed_vault.tooltip.behaviour5": "_Keeps its seeds_: they come back when it is placed again. The full item survives fire and never despawns.",
   "cultivar.vault.summary": "%s seeds, %s species",
@@ -576,5 +576,5 @@
   "cultivar.vault.sort.strength": "By Strength",
   "cultivar.vault.sort.vigour": "By Vigor",
   "cultivar.vault.sort.count": "Most stocked",
-  "jei.cultivar.info.seed_vault": "A two-block cabinet that stores Cultivar seeds of any species in any amount: identical seeds are counted, not stacked, so a vault never fills up with copies (it holds up to 4096 different seeds, server config seed_vault.maxGenomes). Open it to see every species with its count; click a species to list its assayed seeds ranked by their stats (click the heading to change the order) and its unassayed pile, and click a row to take a stack (shift for one). Right-clicking a species takes its best seeds straight away. Pipes and hoppers can insert from any side and pull each species' best seed; a filtered funnel picks the species. The drawer labels show the most-stocked species. Comparators read how full it is. Broken, it drops itself with every seed still inside (placing it again restores them); a full vault item is fireproof and never despawns."
+  "jei.cultivar.info.seed_vault": "A two-block cabinet that stores Cultivar seeds of any species in any amount: identical seeds are counted, not stacked, so a vault never fills up with copies (it holds up to 4096 different seeds, server config seed_vault.maxGenomes). Open it to see every species with its count; click a species to list its assayed seeds ranked by their stats (click the heading to change the order) and its unassayed pile, and click a row to take a stack (shift for one). Right-clicking a species takes its best seeds straight away. Pipes and hoppers can insert from any side and pull each species' best seed; a filtered funnel picks the species. The lower left side (marked with a ? plaque) gives only unassayed seeds, so an Assayer line can pull from a mixed vault. The drawer labels show the most-stocked species. Comparators read how full it is. Broken, it drops itself with every seed still inside (placing it again restores them); a full vault item is fireproof and never despawns."
 }

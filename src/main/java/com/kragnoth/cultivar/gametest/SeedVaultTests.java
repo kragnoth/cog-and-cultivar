@@ -122,6 +122,11 @@ public final class SeedVaultTests {
         h.assertTrue(bottom.getStackInSlot(0).has(CoreModule.ASSAYED.get()) && bottom.getStackInSlot(0).getCount() == 3,
                 "the best seed comes first, with its real count");
         h.assertTrue(bottom.getStackInSlot(1).getCount() == 40, "then the unassayed pile, its full count");
+        var left = SeedVaultBlock.isUnassayedFace(h.getBlockState(lower), net.minecraft.core.Direction.EAST) // facing north
+                ? h.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                        h.absolutePos(lower), net.minecraft.core.Direction.EAST) : null;
+        h.assertTrue(left != null && left.getSlots() == 2 && !left.getStackInSlot(0).has(CoreModule.ASSAYED.get())
+                && left.getStackInSlot(0).getCount() == 40, "the marked side shows only the unassayed pile");
         h.assertTrue(bottom.extractItem(0, 64, false).getCount() == 3, "pulling slot 0 takes the best seed");
         h.assertTrue(bottom.extractItem(0, 64, false).getCount() == 40 && be.storage.isEmpty(), "then the rest");
         h.succeed();

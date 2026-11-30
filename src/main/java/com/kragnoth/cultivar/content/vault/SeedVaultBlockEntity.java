@@ -95,6 +95,62 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
         }
     };
 
+    /**
+     * The lower half's left side (seen from the front, marked with a plaque): only unassayed seeds come out here, most
+     * first, so an Assayer line can pull from a mixed vault. Inserts work as on any side.
+     */
+    public final IItemHandler unassayedOnly = new IItemHandler() {
+        private List<VaultStorage.Key> source = List.of();
+        private List<VaultStorage.Key> raw = List.of();
+
+        private List<VaultStorage.Key> keys() {
+            List<VaultStorage.Key> ranked = storage.ranked();
+            if (ranked != source) {
+                source = ranked;
+                raw = ranked.stream().filter(k -> !k.assayed()).toList();
+            }
+            return raw;
+        }
+
+        private @Nullable VaultStorage.Key key(int slot) {
+            var list = keys();
+            return slot >= 0 && slot < list.size() ? list.get(slot) : null;
+        }
+
+        @Override
+        public int getSlots() {
+            return keys().size() + 1;
+        }
+
+        @Override
+        public @NotNull ItemStack getStackInSlot(int slot) {
+            VaultStorage.Key k = key(slot);
+            long n = k == null ? 0 : storage.count(k);
+            return n <= 0 ? ItemStack.EMPTY : k.stack((int) Math.min(Integer.MAX_VALUE, n));
+        }
+
+        @Override
+        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
+            return storage.insert(stack, simulate);
+        }
+
+        @Override
+        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
+            VaultStorage.Key k = key(slot);
+            return k == null ? ItemStack.EMPTY : storage.extract(k, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return Integer.MAX_VALUE;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            return VaultStorage.keyOf(stack) != null;
+        }
+    };
+
     public SeedVaultBlockEntity(BlockPos pos, BlockState state) {
         super(VaultModule.VAULT_BE.get(), pos, state);
     }

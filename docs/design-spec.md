@@ -600,7 +600,8 @@ per half with brass label plates and iron cup pulls. No multiblock, no desk cont
 - **Automation:** `IItemHandler` on both halves: one slot per kind of seed with its real count, species most-stocked
   first and each species best seed first (the same ranking hands and the screen use), plus a final insert-only slot.
   Storage buses (AE2, Tarbound) list every seed with its true total; a pipe or filtered funnel gets the best seed. The
-  slot order only changes when a kind appears or runs out, or once a second as piles shift. Comparator reads fullness (distinct seeds / cap).
+  slot order only changes when a kind appears or runs out, or once a second as piles shift.
+  The lower half's left side (seen from the front, a brass "?" plaque) exposes unassayed seeds only, for Assayer lines. Comparator reads fullness (distinct seeds / cap).
 - **Breaking:** the vault drops itself, never loose seeds. Its seeds go into world save data (`VaultStash`) under an
   id; the item carries only that id and a summary (tooltip), so it costs nothing however full. Placing it restores
   them. Full vault items are fireproof and never despawn. Creative: an empty vault drops nothing (like a shulker).

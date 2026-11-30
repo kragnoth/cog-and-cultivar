@@ -69,7 +69,10 @@ public final class VaultModule implements CultivarModule {
         modBus.addListener((RegisterCapabilitiesEvent e) -> e.registerBlock(Capabilities.ItemHandler.BLOCK,
                 (level, pos, state, be, side) -> {
                     SeedVaultBlockEntity v = SeedVaultBlock.vault(level, pos, state);
-                    return v == null ? null : v.automation;
+                    if (v == null) {
+                        return null;
+                    }
+                    return SeedVaultBlock.isUnassayedFace(state, side) ? v.unassayedOnly : v.automation;
                 }, VAULT.get()));
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CoreModule.TAB.getKey()) {
