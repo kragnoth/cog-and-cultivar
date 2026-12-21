@@ -1,11 +1,10 @@
 package com.kragnoth.cultivar.content.bed;
 
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.ResourceHandler;
 import com.kragnoth.cultivar.core.plot.PlotItemHandler;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
-import org.jetbrains.annotations.NotNull;
 
 import com.kragnoth.cultivar.core.plot.PlotTracker;
 import java.util.ArrayList;
@@ -26,43 +25,54 @@ public final class BedNetwork {
     }
 
     /** Item view over the whole plot: slots are each bed's automation slots, end to end. */
-    public static IItemHandler items(PlanterBedBlockEntity origin) {
-        return new PlotItemHandler(() -> origin.cachedNetwork().stream().map(b -> (IItemHandler) b.automation).toList());
+    public static ResourceHandler<ItemResource> items(PlanterBedBlockEntity origin) {
+        return new PlotItemHandler(() -> origin.cachedNetwork().stream().map(b -> b.automation).toList());
     }
 
-    /** Water view over the whole plot: fills each bed's tank in turn; never drains. */
-    public static IFluidHandler fluids(PlanterBedBlockEntity origin) {
-        return new IFluidHandler() {
+    /** Water view over the whole plot: fills every bed's tank evenly whichever index is asked; never drains. */
+    public static ResourceHandler<FluidResource> fluids(PlanterBedBlockEntity origin) {
+        return new ResourceHandler<>() {
             @Override
-            public int getTanks() {
+            public int size() {
                 return origin.cachedNetwork().size();
             }
 
             @Override
-            public @NotNull FluidStack getFluidInTank(int tank) {
+            public FluidResource getResource(int tank) {
                 var beds = origin.cachedNetwork();
-                return tank < beds.size() ? beds.get(tank).tank.getFluid() : FluidStack.EMPTY;
+                return tank < beds.size() ? beds.get(tank).tank.getResource(0) : FluidResource.EMPTY;
             }
 
             @Override
-            public int getTankCapacity(int tank) {
-                return PlanterBedBlockEntity.CAPACITY;
+            public long getAmountAsLong(int tank) {
+                var beds = origin.cachedNetwork();
+                return tank < beds.size() ? beds.get(tank).tank.getFluidAmount() : 0;
             }
 
             @Override
-            public boolean isFluidValid(int tank, @NotNull FluidStack stack) {
-                return origin.tank.isFluidValid(stack);
+            public long getCapacityAsLong(int tank, FluidResource resource) {
+                return origin.tank.getCapacityAsLong(0, resource);
             }
 
             @Override
+            public boolean isValid(int tank, FluidResource resource) {
+                return origin.tank.isValid(0, resource);
+            }
+
+            @Override
+            public int insert(int tank, FluidResource resource, int amount, TransactionContext tx) {
+                return insert(resource, amount, tx);
+            }
+
             /** Balanced ("water-filling"): raises the lowest tanks to a common level, so one pipe waters the plot evenly. */
-            public int fill(FluidStack resource, FluidAction action) {
-                if (!origin.tank.isFluidValid(resource)) {
+            @Override
+            public int insert(FluidResource resource, int remaining, TransactionContext tx) {
+                if (!origin.tank.isValid(0, resource)) {
                     return 0;
                 }
                 List<PlanterBedBlockEntity> beds = new ArrayList<>(origin.cachedNetwork());
                 beds.sort(java.util.Comparator.comparingInt(b -> b.tank.getFluidAmount()));
-                int n = beds.size(), cap = PlanterBedBlockEntity.CAPACITY, remaining = resource.getAmount();
+                int n = beds.size(), cap = PlanterBedBlockEntity.CAPACITY;
                 int[] lv = new int[n];
                 for (int i = 0; i < n; i++) {
                     lv[i] = beds.get(i).tank.getFluidAmount();
@@ -84,24 +94,19 @@ public final class BedNetwork {
                 for (int i = 0; i < k && filled < remaining; i++) {
                     int add = Math.min(remaining - filled, Math.max(0, target - lv[i]));
                     if (add > 0) {
-                        filled += beds.get(i).tank.fill(resource.copyWithAmount(add), action);
+                        filled += beds.get(i).tank.insert(0, resource, add, tx);
                     }
                 }
                 // Rounding leftovers, 1 mB at a time, lowest first.
                 for (int i = 0; i < n && filled < remaining; i++) {
-                    filled += beds.get(i).tank.fill(resource.copyWithAmount(Math.min(remaining - filled, 1)), action);
+                    filled += beds.get(i).tank.insert(0, resource, 1, tx);
                 }
                 return filled;
             }
 
             @Override
-            public @NotNull FluidStack drain(FluidStack resource, FluidAction action) {
-                return FluidStack.EMPTY;
-            }
-
-            @Override
-            public @NotNull FluidStack drain(int maxDrain, FluidAction action) {
-                return FluidStack.EMPTY;
+            public int extract(int tank, FluidResource resource, int amount, TransactionContext tx) {
+                return 0;
             }
         };
     }

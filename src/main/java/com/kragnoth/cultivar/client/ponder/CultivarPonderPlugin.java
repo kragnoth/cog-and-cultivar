@@ -5,9 +5,9 @@ import com.kragnoth.cultivar.content.assay.AssayModule;
 import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.ledger.LedgerModule;
 import com.kragnoth.cultivar.content.tools.ToolsModule;
-import net.createmod.ponder.api.registration.PonderPlugin;
-import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.createmod.ponder.api.client.registration.PonderPlugin;
+import net.createmod.ponder.api.client.registration.PonderSceneRegistrationHelper;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 /** Registers the Ponder scenes (press W on an item's tooltip). Structures: assets/cultivar/ponder/*.nbt. */
@@ -18,7 +18,7 @@ public final class CultivarPonderPlugin implements PonderPlugin {
     }
 
     @Override
-    public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
+    public void registerScenes(PonderSceneRegistrationHelper<Identifier> helper) {
         PonderSceneRegistrationHelper<DeferredHolder<?, ?>> h = helper.withKeyFunction(DeferredHolder::getId);
         h.forComponents(CropModule.TIMBER_TRELLIS, CropModule.IRON_TRELLIS, ToolsModule.PRUNING_SHEARS, ToolsModule.CUTTING)
                 .addStoryBoard("spreading", CultivarScenes::spreading);

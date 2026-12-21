@@ -1,14 +1,16 @@
 package com.kragnoth.cultivar.content.irrigation;
 
+import net.minecraft.sounds.SoundSource;
+import com.kragnoth.cultivar.core.transfer.WaterTank;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
@@ -17,8 +19,6 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
 /**
  * Holds 1000 mB of water. While it holds any water it runs, spending 1 mB per {@code ticksPerMillibucket} ticks
@@ -34,29 +34,16 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
  * Blocks in {@code #cultivar:sprinkler_ignored} (grass, nylium: bone-mealing them carpets the area) are skipped.
  * Area: ±radius horizontally; 5 blocks below when hanging (nozzle down), else 2 below to 1 above.
  */
-public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation {
+public class SprinklerBlockEntity extends BlockEntity implements com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation {
     public static final int CAPACITY = 1000;
     public static final TagKey<Block> GROWABLES = TagKey.create(Registries.BLOCK, Cultivar.id("sprinkler_growables"));
     public static final TagKey<Block> IGNORED = TagKey.create(Registries.BLOCK, Cultivar.id("sprinkler_ignored"));
 
     /** Water only; filled by pipes through the fluid capability, never drained by them. */
-    public final FluidTank tank = new FluidTank(CAPACITY, fs -> fs.getFluid().is(FluidTags.WATER)) {
-        @Override
-        protected void onContentsChanged() {
-            setChanged();
-            needsSync = true;
-        }
-
-        @Override
-        public FluidStack drain(int maxDrain, FluidAction action) {
-            return FluidStack.EMPTY;
-        }
-
-        @Override
-        public FluidStack drain(FluidStack resource, FluidAction action) {
-            return FluidStack.EMPTY;
-        }
-    };
+    public final WaterTank tank = new WaterTank(CAPACITY, () -> {
+        setChanged();
+        needsSync = true;
+    });
 
     private int cooldown;
     private int ticksSinceDrain;
@@ -85,11 +72,11 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
         }
         if (++ticksSinceDrain >= CultivarServerConfig.SPRINKLER_TICKS_PER_MB.get()) {
             ticksSinceDrain = 0;
-            tank.setFluid(tank.getFluid().copyWithAmount(tank.getFluidAmount() - 1));
+            tank.consume(1);
         }
         if (--cooldown <= 0) {
             cooldown = CultivarServerConfig.SPRINKLER_INTERVAL.get();
-            pulse(server, server.random, CultivarServerConfig.SPRINKLER_ATTEMPTS.get(), CultivarServerConfig.SPRINKLER_BONEMEAL_CHANCE.get());
+            pulse(server, server.getRandom(), CultivarServerConfig.SPRINKLER_ATTEMPTS.get(), CultivarServerConfig.SPRINKLER_BONEMEAL_CHANCE.get());
         }
     }
 
@@ -98,7 +85,7 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
         int r = CultivarServerConfig.SPRINKLER_RADIUS.get();
         boolean hanging = getBlockState().getValue(SprinklerBlock.FACING) == Direction.DOWN;
         if (random.nextInt(12) == 0) { // pulses are frequent; an occasional soft spray is enough
-            com.simibubi.create.AllSoundEvents.SPOUTING.playOnServer(level, worldPosition, 0.15f, 1.4f);
+            level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.GENERIC_SPLASH, SoundSource.BLOCKS, 0.15f, 1.4f);
         }
         int yMin = hanging ? -5 : -2, yMax = hanging ? -1 : 1;
         for (int i = 0; i < attempts; i++) {
@@ -115,9 +102,9 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
         if (state.isAir() || state.is(IGNORED)) {
             return;
         }
-        if (state.getBlock() instanceof FarmBlock) {
-            if (state.getValue(FarmBlock.MOISTURE) < FarmBlock.MAX_MOISTURE) {
-                level.setBlock(pos, state.setValue(FarmBlock.MOISTURE, FarmBlock.MAX_MOISTURE), Block.UPDATE_CLIENTS);
+        if (state.getBlock() instanceof FarmlandBlock) {
+            if (state.getValue(FarmlandBlock.MOISTURE) < FarmlandBlock.MAX_MOISTURE) {
+                level.setBlock(pos, state.setValue(FarmlandBlock.MOISTURE, FarmlandBlock.MAX_MOISTURE), Block.UPDATE_CLIENTS);
             }
             return;
         }
@@ -139,20 +126,18 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
 
     static boolean isGrowable(BlockState state) {
         Block b = state.getBlock();
-        return b instanceof BonemealableBlock || b instanceof BushBlock || b instanceof SugarCaneBlock || b instanceof CactusBlock
+        return b instanceof BonemealableBlock || b instanceof VegetationBlock || b instanceof SugarCaneBlock || b instanceof CactusBlock
                 || b instanceof ChorusFlowerBlock || b instanceof GrowingPlantBlock || b instanceof VineBlock
                 || b instanceof com.kragnoth.cultivar.api.crop.PlantHolder || state.is(GROWABLES);
     }
 
     @Override
     public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        CompoundTag tag = new CompoundTag();
-        tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
-        return tag;
+        return saveCustomOnly(registries);
     }
 
     @Override
-    public @org.jetbrains.annotations.Nullable net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+    public net.minecraft.network.protocol.@org.jspecify.annotations.Nullable Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
         return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
     }
 
@@ -170,14 +155,14 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        tank.serialize(tag.child("Tank"));
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        tank.readFromNBT(registries, tag.getCompound("Tank"));
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
+        tank.deserialize(tag.childOrEmpty("Tank"));
     }
 }

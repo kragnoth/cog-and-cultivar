@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:seed_vault/vault_block_stores_and_serves_automation",
+  "environment": "cultivar:noon",
+  "structure": "cultivar:empty",
+  "max_ticks": 100
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:readout/grafting_frame_says_what_it_waits_for",
+  "environment": "cultivar:noon",
+  "structure": "cultivar:empty",
+  "max_ticks": 100
+}

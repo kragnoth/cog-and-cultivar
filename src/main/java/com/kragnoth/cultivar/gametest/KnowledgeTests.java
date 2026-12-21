@@ -7,22 +7,17 @@ import com.kragnoth.cultivar.content.ledger.Knowledge;
 import com.kragnoth.cultivar.content.ledger.LedgerItem;
 import com.kragnoth.cultivar.content.ledger.LedgerModule;
 import java.util.List;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Per-player knowledge: Ledgers merge with their holder both ways, and the knowledge commands work. */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class KnowledgeTests {
     private KnowledgeTests() {}
 
     private static ResourceKey<Plant> key(String id) {
-        return ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace(id));
+        return ResourceKey.create(CultivarRegistries.PLANT, Identifier.withDefaultNamespace(id));
     }
 
     /** A fake player, so no login events (or other mods' login packets) fire. */
@@ -32,7 +27,7 @@ public final class KnowledgeTests {
                         "cultivar_knowledge_" + suffix));
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void ledgerAndPlayerShareKnowledge(GameTestHelper h) {
         var player = fake(h, "a");
         ItemStack ledger = new ItemStack(LedgerModule.LEDGER.get());
@@ -50,7 +45,7 @@ public final class KnowledgeTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void advancementsLoad(GameTestHelper h) {
         var advancements = h.getLevel().getServer().getAdvancements();
         for (String id : List.of("root", "field_notes", "new_growth", "assay_office", "self_tending", "trial_and_error",
@@ -60,13 +55,13 @@ public final class KnowledgeTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void knowledgeCommandsGrantAndRevoke(GameTestHelper h) {
         var player = fake(h, "b");
         var server = h.getLevel().getServer();
         var source = server.createCommandSourceStack().withSuppressedOutput().withEntity(player);
         String name = "@s";
-        int plants = h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT).size();
+        int plants = h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).size();
 
         server.getCommands().performPrefixedCommand(source, "cultivar knowledge grant " + name + " minecraft:wheat");
         h.assertTrue(Knowledge.get(player).researched().size() == 1, "grant one plant");

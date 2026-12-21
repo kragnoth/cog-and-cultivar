@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:compat_data/delight_data_follows_mod_presence",
+  "environment": "cultivar:noon",
+  "structure": "cultivar:empty",
+  "max_ticks": 100
+}

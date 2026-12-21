@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:assay/engine_assays_and_records",
+  "environment": "cultivar:noon",
+  "structure": "cultivar:empty",
+  "max_ticks": 100
+}

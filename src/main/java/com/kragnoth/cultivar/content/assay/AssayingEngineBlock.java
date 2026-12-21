@@ -1,16 +1,16 @@
 package com.kragnoth.cultivar.content.assay;
 
 import com.kragnoth.cultivar.content.ledger.LedgerItem;
-import com.simibubi.create.content.kinetics.base.KineticBlock;
-import com.simibubi.create.content.kinetics.simpleRelays.ICogWheel;
+import com.kragnoth.slagworks.content.kinetics.base.KineticBlock;
+import com.kragnoth.slagworks.content.kinetics.simpleRelays.ICogWheel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import com.simibubi.create.foundation.block.IBE;
+import com.kragnoth.slagworks.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -61,22 +61,22 @@ public class AssayingEngineBlock extends KineticBlock implements IBE<AssayingEng
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (!AssayingEngineBlockEntity.isAssayable(stack) && !(stack.getItem() instanceof LedgerItem)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (level.isClientSide) {
-            return ItemInteractionResult.SUCCESS;
+        if (level.isClientSide()) {
+            return InteractionResult.SUCCESS;
         }
         return onBlockEntityUseItemOn(level, pos, be -> {
             ItemStack rest = be.insertIntoUnit(stack.copy());
             if (rest.getCount() == stack.getCount()) {
-                return ItemInteractionResult.CONSUME_PARTIAL;
+                return InteractionResult.CONSUME;
             }
             player.setItemInHand(hand, rest);
             level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.6f, 1.2f);
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         });
     }
 
@@ -86,7 +86,7 @@ public class AssayingEngineBlock extends KineticBlock implements IBE<AssayingEng
         if (!player.isShiftKeyDown()) {
             return InteractionResult.PASS;
         }
-        if (level.isClientSide) {
+        if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
         return onBlockEntityUse(level, pos, be -> {
@@ -106,15 +106,8 @@ public class AssayingEngineBlock extends KineticBlock implements IBE<AssayingEng
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return level.getBlockEntity(pos) instanceof AssayingEngineBlockEntity be ? be.comparatorSignal() : 0;
     }
 
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock())) {
-            withBlockEntityDo(level, pos, AssayingEngineBlockEntity::dropContents);
-        }
-        super.onRemove(state, level, pos, newState, movedByPiston);
-    }
 }

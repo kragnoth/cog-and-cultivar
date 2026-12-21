@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.crop;
 
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.core.genetics.Genetics;
@@ -7,7 +9,7 @@ import com.kragnoth.cultivar.core.config.CultivarServerConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.util.Unit;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -49,26 +51,26 @@ public class CultivarSeedItem extends Item {
     }
 
     public static Component plantName(Genome genome) {
-        return plantName(genome.species().unwrapKey().map(k -> k.location())
-                .orElse(ResourceLocation.withDefaultNamespace("unknown")));
+        return plantName(genome.species().unwrapKey().map(k -> k.identifier())
+                .orElse(Identifier.withDefaultNamespace("unknown")));
     }
 
-    public static Component plantName(ResourceLocation id) {
+    public static Component plantName(Identifier id) {
         String fallback = Character.toUpperCase(id.getPath().charAt(0)) + id.getPath().substring(1).replace('_', ' ');
         return Component.translatableWithFallback("plant." + id.getNamespace() + "." + id.getPath(), fallback);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         Genome genome = stack.get(CoreModule.GENOME.get());
         if (genome == null) {
             return;
         }
         if (!statsVisible(stack)) {
-            tooltip.add(Component.translatable("item.cultivar.seed.unassayed").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.accept(Component.translatable("item.cultivar.seed.unassayed").withStyle(ChatFormatting.DARK_GRAY));
         } else {
             var expression = Genetics.current();
-            CoreModule.STATS.getEntries().forEach(stat -> tooltip.add(Component.translatable(
+            CoreModule.STATS.getEntries().forEach(stat -> tooltip.accept(Component.translatable(
                     "stat.cultivar." + stat.getId().getPath()).append(": " + Genetics.expressed(genome, stat.getKey(), expression))
                     .withStyle(ChatFormatting.GRAY)));
         }
@@ -78,8 +80,8 @@ public class CultivarSeedItem extends Item {
             condition.describe().ifPresent(what -> needs.add(Component.literal("  ").append(what).withStyle(ChatFormatting.DARK_AQUA)));
         }
         if (!needs.isEmpty()) {
-            tooltip.add(Component.translatable("item.cultivar.seed.needs").withStyle(ChatFormatting.GRAY));
-            tooltip.addAll(needs);
+            tooltip.accept(Component.translatable("item.cultivar.seed.needs").withStyle(ChatFormatting.GRAY));
+            needs.forEach(tooltip);
         }
     }
 }

@@ -2,7 +2,7 @@
   "parent": "cultivar:coal_from_soil",
   "display": {
     "icon": {
-      "id": "create:crushed_raw_iron"
+      "id": "slagworks:crushed_raw_iron"
     },
     "title": {
       "translate": "advancement.cultivar.iron_roots"

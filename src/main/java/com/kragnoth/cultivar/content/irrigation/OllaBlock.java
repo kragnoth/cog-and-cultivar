@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
@@ -48,10 +48,10 @@ public class OllaBlock extends Block implements net.minecraft.world.level.block.
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (state.getValue(FILLED)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         ItemStack empty;
         if (stack.is(Items.WATER_BUCKET)) {
@@ -59,7 +59,7 @@ public class OllaBlock extends Block implements net.minecraft.world.level.block.
         } else if (stack.is(Items.POTION) && stack.getOrDefault(net.minecraft.core.component.DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER)) {
             empty = new ItemStack(Items.GLASS_BOTTLE);
         } else {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (!level.isClientSide()) {
             player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, empty));
@@ -67,7 +67,7 @@ public class OllaBlock extends Block implements net.minecraft.world.level.block.
             level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1f, 1f);
             level.gameEvent(player, GameEvent.FLUID_PLACE, pos);
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     /** Comparator: 15 when filled, 0 when empty, so a contraption or alarm can tell. */
@@ -77,7 +77,7 @@ public class OllaBlock extends Block implements net.minecraft.world.level.block.
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return state.getValue(FILLED) ? 15 : 0;
     }
 
@@ -101,7 +101,7 @@ public class OllaBlock extends Block implements net.minecraft.world.level.block.
         if (filled) {
             int farmland = 0;
             for (BlockPos p : BlockPos.betweenClosed(pos.offset(-r, 0, -r), pos.offset(r, 1, r))) {
-                if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) {
+                if (level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.FarmlandBlock) {
                     farmland++;
                 }
             }

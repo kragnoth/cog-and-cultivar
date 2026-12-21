@@ -3,7 +3,7 @@ package com.kragnoth.cultivar.api.plant;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 
 import java.util.List;
@@ -29,15 +29,15 @@ import java.util.Locale;
  * <p>{@code top} (optional, same kind as the main list) is used for the topmost segment of a tall plant,
  * e.g. rice stalks below and panicles on top.
  */
-public record PlantRender(List<ResourceLocation> textures, List<ResourceLocation> models, Shape shape, List<ResourceLocation> top,
-                          boolean randomRotation, List<ResourceLocation> trellisModels) {
+public record PlantRender(List<Identifier> textures, List<Identifier> models, Shape shape, List<Identifier> top,
+                          boolean randomRotation, List<Identifier> trellisModels) {
     public static final Codec<PlantRender> CODEC = RecordCodecBuilder.<PlantRender>create(i -> i.group(
-            ResourceLocation.CODEC.listOf().optionalFieldOf("textures", List.of()).forGetter(PlantRender::textures),
-            ResourceLocation.CODEC.listOf().optionalFieldOf("models", List.of()).forGetter(PlantRender::models),
+            Identifier.CODEC.listOf().optionalFieldOf("textures", List.of()).forGetter(PlantRender::textures),
+            Identifier.CODEC.listOf().optionalFieldOf("models", List.of()).forGetter(PlantRender::models),
             Shape.CODEC.optionalFieldOf("shape", Shape.HASH).forGetter(PlantRender::shape),
-            ResourceLocation.CODEC.listOf().optionalFieldOf("top", List.of()).forGetter(PlantRender::top),
+            Identifier.CODEC.listOf().optionalFieldOf("top", List.of()).forGetter(PlantRender::top),
             Codec.BOOL.optionalFieldOf("random_rotation", false).forGetter(PlantRender::randomRotation),
-            ResourceLocation.CODEC.listOf().optionalFieldOf("trellis_models", List.of()).forGetter(PlantRender::trellisModels)
+            Identifier.CODEC.listOf().optionalFieldOf("trellis_models", List.of()).forGetter(PlantRender::trellisModels)
     ).apply(i, PlantRender::new)).validate(r -> r.textures().isEmpty() && r.models().isEmpty()
             ? DataResult.error(() -> "render needs \"textures\" or \"models\"") : DataResult.success(r));
 
@@ -53,16 +53,16 @@ public record PlantRender(List<ResourceLocation> textures, List<ResourceLocation
         return !models.isEmpty();
     }
 
-    public ResourceLocation textureFor(int stage, int stages) {
+    public Identifier textureFor(int stage, int stages) {
         return pick(textures, stage, stages);
     }
 
-    public ResourceLocation modelFor(int stage, int stages) {
+    public Identifier modelFor(int stage, int stages) {
         return pick(models, stage, stages);
     }
 
     /** The model for {@code stage}; on a trellis, {@code trellis_models} when the plant has them. */
-    public ResourceLocation modelFor(int stage, int stages, boolean onTrellis) {
+    public Identifier modelFor(int stage, int stages, boolean onTrellis) {
         return pick(onTrellis && !trellisModels.isEmpty() ? trellisModels : models, stage, stages);
     }
 
@@ -70,21 +70,21 @@ public record PlantRender(List<ResourceLocation> textures, List<ResourceLocation
      * For one segment of a tall plant: {@code fill} is how much of this segment the plant occupies (0..1].
      * A full segment uses the last entry; a partly grown one the entry matching its fill.
      */
-    public ResourceLocation forFill(double fill) {
+    public Identifier forFill(double fill) {
         return forFill(usesModels() ? models : textures, fill);
     }
 
     /** Like {@link #forFill(double)} for the topmost segment of a tall plant, using {@code top} when given. */
-    public ResourceLocation forTopFill(double fill) {
+    public Identifier forTopFill(double fill) {
         return forFill(top.isEmpty() ? (usesModels() ? models : textures) : top, fill);
     }
 
-    private static ResourceLocation forFill(List<ResourceLocation> list, double fill) {
+    private static Identifier forFill(List<Identifier> list, double fill) {
         int index = Math.min(list.size() - 1, Math.max(0, (int) Math.ceil(fill * list.size()) - 1));
         return list.get(index);
     }
 
-    private static ResourceLocation pick(List<ResourceLocation> list, int stage, int stages) {
+    private static Identifier pick(List<Identifier> list, int stage, int stages) {
         int index = Math.min(list.size() - 1, stage * list.size() / Math.max(1, stages));
         return list.get(Math.max(0, index));
     }

@@ -1,9 +1,18 @@
 package com.kragnoth.cultivar.content.packtools;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.plant.Mutation;
@@ -12,11 +21,12 @@ import com.kragnoth.cultivar.api.soil.Soil;
 import com.kragnoth.cultivar.mixin.BushBlockInvoker;
 import com.kragnoth.cultivar.mixin.StemBlockAccessor;
 import com.mojang.serialization.JsonOps;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -34,16 +44,6 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Writes {@code cultivar_export/crops.json}: every crop-like block in the game (vanilla and modded) with its seed,
@@ -65,8 +65,8 @@ public final class CropExporter {
     public static Result export(MinecraftServer server, int samples) throws IOException {
         ServerLevel level = server.overworld();
         var access = server.registryAccess();
-        Registry<Plant> plants = access.registryOrThrow(CultivarRegistries.PLANT);
-        Registry<Soil> soils = access.registryOrThrow(CultivarRegistries.SOIL);
+        Registry<Plant> plants = access.lookupOrThrow(CultivarRegistries.PLANT);
+        Registry<Soil> soils = access.lookupOrThrow(CultivarRegistries.SOIL);
 
         JsonObject root = new JsonObject();
         root.addProperty("format", 1);
@@ -84,7 +84,7 @@ public final class CropExporter {
             if (!isCrop(block, age)) {
                 continue;
             }
-            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
+            Identifier id = BuiltInRegistries.BLOCK.getKey(block);
             BlockState mature = age.map(a -> block.defaultBlockState().setValue(a, max(a))).orElse(block.defaultBlockState());
             Item seed = seedOf(block, level, mature);
 
@@ -96,7 +96,7 @@ public final class CropExporter {
             crop.addProperty("seed", BuiltInRegistries.ITEM.getKey(seed).toString());
 
             JsonArray on = new JsonArray();
-            if (block instanceof BushBlock) {
+            if (block instanceof VegetationBlock) {
                 for (Block soil : probes) {
                     try {
                         if (((BushBlockInvoker) block).cultivar$mayPlaceOn(soil.defaultBlockState(), EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
@@ -121,9 +121,9 @@ public final class CropExporter {
             }
             crop.add("yields", yields(server, level, harvest, harvestState, samples));
 
-            Optional<ResourceLocation> covered = plants.entrySet().stream()
+            Optional<Identifier> covered = plants.entrySet().stream()
                     .filter(e -> e.getValue().seeds().map(set -> set.contains(seed.builtInRegistryHolder())).orElse(false))
-                    .map(e -> e.getKey().location()).findFirst();
+                    .map(e -> e.getKey().identifier()).findFirst();
             covered.ifPresent(p -> crop.addProperty("covered_by", p.toString()));
             if (covered.isEmpty()) {
                 uncovered++;
@@ -132,7 +132,7 @@ public final class CropExporter {
         }
         root.add("crops", crops);
         root.add("plants", encodeAll(plants, Plant.CODEC, access));
-        root.add("mutations", encodeAll(access.registryOrThrow(CultivarRegistries.MUTATION), Mutation.CODEC, access));
+        root.add("mutations", encodeAll(access.lookupOrThrow(CultivarRegistries.MUTATION), Mutation.CODEC, access));
         root.add("soils", encodeAll(soils, Soil.CODEC, access));
 
         Path dir = server.getServerDirectory().resolve("cultivar_export");
@@ -170,7 +170,7 @@ public final class CropExporter {
         if (age.isEmpty()) {
             return false;
         }
-        return block instanceof BushBlock || block instanceof CropBlock || block instanceof CactusBlock
+        return block instanceof VegetationBlock || block instanceof CropBlock || block instanceof CactusBlock
                 || block instanceof SugarCaneBlock || block instanceof CocoaBlock || block instanceof BambooStalkBlock
                 || block instanceof GrowingPlantHeadBlock || block.defaultBlockState().is(BlockTags.CROPS);
     }
@@ -186,7 +186,7 @@ public final class CropExporter {
 
     private static Item seedOf(Block block, ServerLevel level, BlockState state) {
         try {
-            ItemStack clone = block.getCloneItemStack(level, BlockPos.ZERO, state);
+            ItemStack clone = state.getCloneItemStack(level, BlockPos.ZERO, false);
             if (!clone.isEmpty()) {
                 return clone.getItem();
             }
@@ -201,7 +201,7 @@ public final class CropExporter {
     private static JsonArray yields(MinecraftServer server, ServerLevel level, Block block, BlockState mature, int samples) {
         record Stat(int[] minMax, double[] total) {}
         Map<Item, Stat> stats = new LinkedHashMap<>();
-        LootTable table = server.reloadableRegistries().getLootTable(block.getLootTable());
+        LootTable table = block.getLootTable().map(server.reloadableRegistries()::getLootTable).orElse(LootTable.EMPTY);
         for (int i = 0; i < samples; i++) {
             LootParams params = new LootParams.Builder(level)
                     .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
@@ -243,7 +243,7 @@ public final class CropExporter {
         JsonObject out = new JsonObject();
         var ops = access.createSerializationContext(JsonOps.INSTANCE);
         registry.entrySet().forEach(e -> codec.encodeStart(ops, e.getValue()).result()
-                .ifPresent(json -> out.add(e.getKey().location().toString(), json)));
+                .ifPresent(json -> out.add(e.getKey().identifier().toString(), json)));
         return out;
     }
 }

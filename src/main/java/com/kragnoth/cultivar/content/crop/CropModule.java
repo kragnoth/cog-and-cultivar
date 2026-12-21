@@ -5,10 +5,9 @@ import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.core.module.CultivarModule;
+
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -33,17 +32,16 @@ public final class CropModule implements CultivarModule {
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CropBlockEntity>> CROP_BE =
-            BLOCK_ENTITIES.register("crop", () -> BlockEntityType.Builder.of(CropBlockEntity::new,
-                    TIMBER_TRELLIS.get(), IRON_TRELLIS.get()).build(null));
+            BLOCK_ENTITIES.register("crop", () -> new BlockEntityType<>(CropBlockEntity::new,
+                    TIMBER_TRELLIS.get(), IRON_TRELLIS.get()));
 
     public static final DeferredItem<CultivarSeedItem> SEED = ITEMS.registerItem("seed", CultivarSeedItem::new);
 
     private static DeferredBlock<TrellisBlock> trellis(String name, TrellisTier tier, SoundType sound) {
-        DeferredBlock<TrellisBlock> block = BLOCKS.register(name, () -> new TrellisBlock(tier, BlockBehaviour.Properties.of()
-                .noCollission().noOcclusion().instabreak().sound(sound).pushReaction(PushReaction.DESTROY)
-                .randomTicks()));
-        Item.Properties itemProps = tier.fireproof() ? new Item.Properties().fireResistant() : new Item.Properties();
-        ITEMS.register(name, () -> new BlockItem(block.get(), itemProps));
+        DeferredBlock<TrellisBlock> block = BLOCKS.registerBlock(name, props -> new TrellisBlock(tier, props), () -> BlockBehaviour.Properties.of()
+                .noCollision().noOcclusion().instabreak().sound(sound).pushReaction(PushReaction.DESTROY)
+                .randomTicks());
+        ITEMS.registerSimpleBlockItem(block, props -> tier.fireproof() ? props.fireResistant() : props);
         return block;
     }
 

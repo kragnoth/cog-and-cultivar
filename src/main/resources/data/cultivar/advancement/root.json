@@ -10,7 +10,7 @@
       "translate": "advancement.cultivar.root.desc"
     },
     "frame": "task",
-    "background": "minecraft:textures/block/spruce_planks.png",
+    "background": "minecraft:block/spruce_planks",
     "show_toast": false,
     "announce_to_chat": false
   },

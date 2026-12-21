@@ -24,6 +24,6 @@ public final class CreateModule implements CultivarModule {
 
     @Override
     public boolean shouldLoad() {
-        return ModList.get().isLoaded("create");
+        return ModList.get().isLoaded("slagworks");
     }
 }

@@ -27,13 +27,13 @@ public final class FieldCropModule implements CultivarModule {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Cultivar.MOD_ID);
 
-    public static final DeferredBlock<FieldCropBlock> FIELD_CROP = BLOCKS.register("field_crop", () -> new FieldCropBlock(
-            BlockBehaviour.Properties.of().noCollission().noOcclusion().instabreak().randomTicks()
-                    .sound(SoundType.CROP).pushReaction(PushReaction.DESTROY)));
+    public static final DeferredBlock<FieldCropBlock> FIELD_CROP = BLOCKS.registerBlock("field_crop", FieldCropBlock::new,
+            () -> BlockBehaviour.Properties.of().noCollision().noOcclusion().instabreak().randomTicks()
+                    .sound(SoundType.CROP).pushReaction(PushReaction.DESTROY));
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FieldCropBlockEntity>> FIELD_CROP_BE =
-            BLOCK_ENTITIES.register("field_crop", () -> BlockEntityType.Builder.of(FieldCropBlockEntity::new, FIELD_CROP.get()).build(null));
+            BLOCK_ENTITIES.register("field_crop", () -> new BlockEntityType<>(FieldCropBlockEntity::new, FIELD_CROP.get()));
 
     @Override
     public String id() {
@@ -57,7 +57,7 @@ public final class FieldCropModule implements CultivarModule {
         } else {
             event.setCanceled(true);
             event.setCancellationResult(result == FieldPlanting.Result.PLANTED
-                    ? InteractionResult.sidedSuccess(event.getLevel().isClientSide()) : InteractionResult.CONSUME);
+                    ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
     }
 }

@@ -14,7 +14,6 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import org.joml.Vector3f;
 
 import java.util.Map;
 
@@ -42,11 +41,11 @@ public final class SoilClientModule implements ClientModule {
         if (level == null || mc.player == null || mc.isPaused() || level.getGameTime() % 10 != 0) {
             return;
         }
-        RandomSource rand = level.random;
+        RandomSource rand = level.getRandom();
         ChunkPos centre = mc.player.chunkPosition();
         for (int dx = -RADIUS_CHUNKS; dx <= RADIUS_CHUNKS; dx++) {
             for (int dz = -RADIUS_CHUNKS; dz <= RADIUS_CHUNKS; dz++) {
-                Map<BlockPos, Amendment> chunk = SoilAmendments.clientChunk(level.dimension(), ChunkPos.asLong(centre.x + dx, centre.z + dz));
+                Map<BlockPos, Amendment> chunk = SoilAmendments.clientChunk(level.dimension(), ChunkPos.pack(centre.x() + dx, centre.z() + dz));
                 chunk.forEach((pos, a) -> {
                     if (rand.nextInt(4) == 0) {
                         level.addParticle(new DustParticleOptions(colour(a, rand), 0.7f),
@@ -59,7 +58,7 @@ public final class SoilClientModule implements ClientModule {
     }
 
     /** One of the amended properties, picked at random when several are set. */
-    private static Vector3f colour(Amendment a, RandomSource rand) {
+    private static int colour(Amendment a, RandomSource rand) {
         int[] steps = {a.acidity(), a.nutrients(), a.humidity()};
         int pick;
         do {
@@ -67,9 +66,9 @@ public final class SoilClientModule implements ClientModule {
         } while (steps[pick] == 0);
         boolean up = steps[pick] > 0;
         return switch (pick) {
-            case 0 -> up ? new Vector3f(0.95f, 0.95f, 0.88f) : new Vector3f(0.93f, 0.84f, 0.2f);
-            case 1 -> up ? new Vector3f(0.33f, 0.2f, 0.1f) : new Vector3f(0.72f, 0.66f, 0.5f);
-            default -> up ? new Vector3f(0.35f, 0.55f, 0.95f) : new Vector3f(0.86f, 0.68f, 0.42f);
+            case 0 -> up ? 0xF2F2E0 : 0xEDD633;
+            case 1 -> up ? 0x54331A : 0xB8A880;
+            default -> up ? 0x598CF2 : 0xDBAD6B;
         };
     }
 }

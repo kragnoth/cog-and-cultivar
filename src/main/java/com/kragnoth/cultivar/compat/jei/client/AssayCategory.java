@@ -12,10 +12,10 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.ItemStack;
@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
 final class AssayCategory implements IRecipeCategory<AssayCategory.Assay> {
     record Assay(List<ItemStack> seeds) {}
 
-    static final RecipeType<Assay> TYPE = RecipeType.create(Cultivar.MOD_ID, "assaying", Assay.class);
+    static final IRecipeType<Assay> TYPE = IRecipeType.create(net.minecraft.resources.Identifier.fromNamespaceAndPath(Cultivar.MOD_ID, "assaying"), Assay.class);
 
     private final IDrawable icon;
     private final IDrawableStatic arrow;
@@ -35,7 +35,7 @@ final class AssayCategory implements IRecipeCategory<AssayCategory.Assay> {
     }
 
     @Override
-    public RecipeType<Assay> getRecipeType() {
+    public IRecipeType<Assay> getRecipeType() {
         return TYPE;
     }
 
@@ -63,7 +63,7 @@ final class AssayCategory implements IRecipeCategory<AssayCategory.Assay> {
     public void setRecipe(IRecipeLayoutBuilder builder, Assay assay, IFocusGroup focuses) {
         var in = builder.addSlot(RecipeIngredientRole.INPUT, 1, 1).setStandardSlotBackground().addItemStacks(assay.seeds());
         builder.addSlot(RecipeIngredientRole.INPUT, 1, 21).setStandardSlotBackground()
-                .addItemStack(new ItemStack(LedgerModule.LEDGER.get()))
+                .add(new ItemStack(LedgerModule.LEDGER.get()))
                 .addRichTooltipCallback((view, tooltip) -> tooltip.add(Component.translatable("jei.cultivar.assaying.ledger")));
         List<ItemStack> assayed = assay.seeds().stream().map(s -> {
             ItemStack copy = s.copy();
@@ -75,9 +75,9 @@ final class AssayCategory implements IRecipeCategory<AssayCategory.Assay> {
     }
 
     @Override
-    public void draw(Assay assay, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
+    public void draw(Assay assay, IRecipeSlotsView slots, GuiGraphicsExtractor g, double mouseX, double mouseY) {
         arrow.draw(g, 28, 11);
         var font = Minecraft.getInstance().font;
-        g.drawString(font, Component.translatable("jei.cultivar.assaying.rotation"), 0, 40, 0x404040, false);
+        g.text(font, Component.translatable("jei.cultivar.assaying.rotation"), 0, 40, 0x404040, false);
     }
 }

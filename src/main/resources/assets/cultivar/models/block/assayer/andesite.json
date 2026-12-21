@@ -2,14 +2,13 @@
  "parent": "block/block",
  "render_type": "minecraft:cutout",
  "textures": {
-  "3": "create:block/crafter_thingies",
   "4": "cultivar:block/assayer/andesite_side",
-  "5": "create:block/andesite_casing",
-  "7": "create:block/andesite_casing",
-  "8": "create:block/smooth_dark_log_top",
-  "9": "create:block/cogwheel",
+  "5": "slagworks:block/andesite_casing",
+  "7": "slagworks:block/andesite_casing",
+  "8": "slagworks:block/smooth_dark_log_top",
+  "9": "slagworks:block/cogwheel",
   "soil": "minecraft:block/farmland_moist",
-  "particle": "create:block/andesite_casing"
+  "particle": "slagworks:block/andesite_casing"
  },
  "elements": [
   {

@@ -1,10 +1,12 @@
 package com.kragnoth.cultivar.content.crop;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.BlockGetter;
 import com.kragnoth.cultivar.api.soil.SoilLevels;
 
 import com.kragnoth.cultivar.Cultivar;
-import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation;
 import net.minecraft.network.chat.Component;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.condition.GrowthCondition;
@@ -31,7 +33,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -44,7 +45,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -168,7 +169,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         if (cachedInfluence == null || now >= influenceExpiry) {
             InfluenceLookup.Result result = InfluenceLookup.computeDetailed(serverLevel, worldPosition);
             cachedInfluence = result.effects();
-            influenceExpiry = now + 1200 + serverLevel.random.nextInt(200);
+            influenceExpiry = now + 1200 + serverLevel.getRandom().nextInt(200);
             if (!result.active().equals(activeInfluences)) {
                 activeInfluences = result.active();
                 changed();
@@ -395,7 +396,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         }
         if (weedStage > 0) {
             if (level != null && weedStage >= weed.value().stages() - 1) {
-                PlantCore.roll(weed.value().rakeProducts(), drops, level.random);
+                PlantCore.roll(weed.value().rakeProducts(), drops, level.getRandom());
             }
             weedStage--;
             changed();
@@ -426,7 +427,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
             return false;
         }
         if (weedStage >= weed.value().stages() - 1) {
-            PlantCore.roll(weed.value().rakeProducts(), drops, level.random);
+            PlantCore.roll(weed.value().rakeProducts(), drops, level.getRandom());
         }
         weed = null;
         weedStage = 0;
@@ -467,7 +468,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         }
         GrowthContext ctx = growthContext(soil);
         List<Holder<Weed>> out = new java.util.ArrayList<>();
-        level.registryAccess().registryOrThrow(CultivarRegistries.WEED).holders().forEach(w -> {
+        level.registryAccess().lookupOrThrow(CultivarRegistries.WEED).listElements().forEach(w -> {
             if (GrowthCondition.testAll(w.value().habitat(), ctx, 1) == GrowthResponse.FERTILE) {
                 out.add(w);
             }
@@ -556,7 +557,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         if (parents.isEmpty()) {
             return;
         }
-        List<Mutation> mutations = level.registryAccess().registryOrThrow(CultivarRegistries.MUTATION).stream().toList();
+        List<Mutation> mutations = level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION).stream().toList();
         GrowthContext ctx = growthContext(soil());
         var settings = new BreedingEngine.Settings(CultivarServerConfig.STAT_EXPRESSION.get(), fx,
                 CultivarServerConfig.CLONE_MUTATIONS.get());
@@ -592,34 +593,26 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        plant.save(tag, registries);
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        plant.save(tag);
         if (!activeInfluences.isEmpty()) {
-            InfluenceLookup.Active.CODEC.listOf().encodeStart(ops, activeInfluences)
-                    .resultOrPartial(Cultivar.LOGGER::error).ifPresent(t -> tag.put("influences", t));
+            tag.store("influences", InfluenceLookup.Active.CODEC.listOf(), activeInfluences);
         }
         if (weed != null) {
-            RegistryFixedCodec.create(CultivarRegistries.WEED).encodeStart(ops, weed)
-                    .resultOrPartial(Cultivar.LOGGER::error).ifPresent(t -> tag.put("weed", t));
+            tag.store("weed", RegistryFixedCodec.create(CultivarRegistries.WEED), weed);
             tag.putInt("weed_stage", weedStage);
         }
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
         // Entries removed from datapacks fail to decode: the plant or weed is dropped instead of crashing.
-        plant.load(tag, registries);
-        weed = tag.contains("weed")
-                ? RegistryFixedCodec.create(CultivarRegistries.WEED).parse(ops, tag.get("weed")).resultOrPartial(Cultivar.LOGGER::warn).orElse(null)
-                : null;
-        weedStage = weed == null ? 0 : tag.getInt("weed_stage");
-        activeInfluences = tag.contains("influences")
-                ? InfluenceLookup.Active.CODEC.listOf().parse(ops, tag.get("influences")).resultOrPartial(Cultivar.LOGGER::warn).orElse(List.of())
-                : List.of();
+        plant.load(tag);
+        weed = tag.read("weed", RegistryFixedCodec.create(CultivarRegistries.WEED)).orElse(null);
+        weedStage = weed == null ? 0 : tag.getIntOr("weed_stage", 0);
+        activeInfluences = tag.read("influences", InfluenceLookup.Active.CODEC.listOf()).orElse(List.of());
     }
 
     @Override
@@ -628,15 +621,14 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     }
 
     @Override
-    public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket packet,
-                             HolderLookup.Provider registries) {
-        super.onDataPacket(net, packet, registries);
+    public void onDataPacket(net.minecraft.network.Connection net, ValueInput tag) {
+        super.onDataPacket(net, tag);
         rerenderOnClient();
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
-        super.handleUpdateTag(tag, registries);
+    public void handleUpdateTag(ValueInput tag) {
+        super.handleUpdateTag(tag);
         rerenderOnClient();
     }
 

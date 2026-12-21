@@ -2,10 +2,10 @@ package com.kragnoth.cultivar.content.field;
 
 import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -23,12 +23,12 @@ public final class FieldTakeover {
         return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof TrellisBlock;
     }
 
-    public static ItemInteractionResult intoTrellis(Level level, FieldCropBlockEntity field, ItemStack stack, Player player) {
+    public static InteractionResult intoTrellis(Level level, FieldCropBlockEntity field, ItemStack stack, Player player) {
         if (!field.plant().hasPlant()) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (level.isClientSide()) {
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
         BlockPos pos = field.getBlockPos();
         var genome = field.genome();
@@ -42,6 +42,6 @@ public final class FieldTakeover {
         }
         stack.consume(1, player);
         level.playSound(null, pos, trellis.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1f, 1f);
-        return ItemInteractionResult.CONSUME;
+        return InteractionResult.CONSUME;
     }
 }

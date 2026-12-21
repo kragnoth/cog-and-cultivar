@@ -1,6 +1,11 @@
 package com.kragnoth.cultivar.content.crop.plant;
 
-import com.kragnoth.cultivar.Cultivar;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import org.jspecify.annotations.Nullable;
+
 import com.kragnoth.cultivar.api.condition.GrowthCondition;
 import com.kragnoth.cultivar.api.condition.GrowthContext;
 import com.kragnoth.cultivar.api.condition.GrowthResponse;
@@ -20,21 +25,15 @@ import com.kragnoth.cultivar.content.core.lookup.SoilLookup;
 import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.soil.SoilAmendments;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 /**
  * One planted Cultivar plant: genome, growth stage and assay flag, plus everything a plant does on its own (grow on
@@ -315,7 +314,7 @@ public final class PlantCore {
         // Tall plants yield per segment cut (3-tall cane back to 1 = 2 harvests), like cutting vanilla cane.
         int segmentsCut = Math.max(1, plant.blocksAt(stage) - plant.blocksAt(after));
         for (int i = 0; i < segmentsCut; i++) {
-            rollProducts(drops, level.random);
+            rollProducts(drops, level.getRandom());
         }
         setStage(after);
         return true;
@@ -350,7 +349,7 @@ public final class PlantCore {
         if (genome != null && level != null) {
             drops.accept(seedStack());
             if (isMature()) {
-                rollProducts(drops, level.random);
+                rollProducts(drops, level.getRandom());
             }
         }
     }
@@ -370,7 +369,7 @@ public final class PlantCore {
             return false;
         }
         if (isMature()) {
-            roll(species().clipProducts(), drops, level.random);
+            roll(species().clipProducts(), drops, level.getRandom());
         }
         ItemStack cutting = com.kragnoth.cultivar.content.tools.CuttingItem.of(genome);
         if (assayed) {
@@ -394,25 +393,19 @@ public final class PlantCore {
 
     // ---------------------------------------------------------------- persistence
 
-    public void save(CompoundTag tag, HolderLookup.Provider registries) {
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+    public void save(ValueOutput tag) {
         // Always write stage: an empty tag is skipped by the client, which would leave a ghost plant after uprooting.
         tag.putInt("stage", stage);
         if (assayed) {
             tag.putBoolean("assayed", true);
         }
-        if (genome != null) {
-            Genome.CODEC.encodeStart(ops, genome).resultOrPartial(Cultivar.LOGGER::error).ifPresent(t -> tag.put("genome", t));
-        }
+        tag.storeNullable("genome", Genome.CODEC, genome);
     }
 
     /** Entries removed from datapacks fail to decode: the plant is dropped instead of crashing. */
-    public void load(CompoundTag tag, HolderLookup.Provider registries) {
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        genome = tag.contains("genome", Tag.TAG_COMPOUND)
-                ? Genome.CODEC.parse(ops, tag.get("genome")).resultOrPartial(Cultivar.LOGGER::warn).orElse(null)
-                : null;
-        stage = genome == null ? 0 : Math.min(tag.getInt("stage"), genome.species().value().matureStage());
-        assayed = genome != null && tag.getBoolean("assayed");
+    public void load(ValueInput tag) {
+        genome = tag.read("genome", Genome.CODEC).orElse(null);
+        stage = genome == null ? 0 : Math.min(tag.getIntOr("stage", 0), genome.species().value().matureStage());
+        assayed = genome != null && tag.getBooleanOr("assayed", false);
     }
 }

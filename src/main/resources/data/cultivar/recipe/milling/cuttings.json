@@ -1,9 +1,7 @@
 {
-  "type": "create:milling",
+  "type": "slagworks:milling",
   "ingredients": [
-    {
-      "item": "cultivar:cutting"
-    }
+    "cultivar:cutting"
   ],
   "processing_time": 60,
   "results": [

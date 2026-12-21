@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Plant;
@@ -12,61 +11,56 @@ import com.kragnoth.cultivar.content.ledger.LedgerItem;
 import com.kragnoth.cultivar.content.ledger.LedgerModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import static com.kragnoth.cultivar.content.assay.AssayingEngineBlockEntity.*;
 
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class AssayTests {
     private AssayTests() {}
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void engineAssaysAndRecords(GameTestHelper h) {
-        ResourceKey<Plant> wheatKey = ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace("wheat"));
-        Holder<Plant> wheat = h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT).getHolderOrThrow(wheatKey);
+        ResourceKey<Plant> wheatKey = ResourceKey.create(CultivarRegistries.PLANT, Identifier.withDefaultNamespace("wheat"));
+        Holder<Plant> wheat = h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).getOrThrow(wheatKey);
         BlockPos pos = new BlockPos(1, 1, 1);
         h.setBlock(pos, AssayModule.ENGINE.get());
-        AssayingEngineBlockEntity be = (AssayingEngineBlockEntity) h.getBlockEntity(pos);
+        AssayingEngineBlockEntity be = h.getBlockEntity(pos, AssayingEngineBlockEntity.class);
 
         ItemStack seeds = CultivarSeedItem.of(Genome.base(wheat)).copyWithCount(2);
         h.assertTrue(!CultivarSeedItem.statsVisible(seeds), "fresh seeds are unassayed");
-        be.automation.insertItem(SEED_IN, seeds, false);
-        be.automation.insertItem(LEDGER, new ItemStack(LedgerModule.LEDGER.get()), false);
-        h.assertTrue(be.automation.extractItem(SEED_IN, 1, true).isEmpty(), "inputs cannot be pulled by automation");
+        new TestItems(be.automation).insertItem(SEED_IN, seeds, false);
+        new TestItems(be.automation).insertItem(LEDGER, new ItemStack(LedgerModule.LEDGER.get()), false);
+        h.assertTrue(new TestItems(be.automation).extractItem(SEED_IN, 1, true).isEmpty(), "inputs cannot be pulled by automation");
 
         be.advance(0);
         h.assertTrue(be.inventory.getStackInSlot(SEED_OUT).isEmpty(), "no rotation, no work");
         for (int i = 0; i < 26; i++) {
             be.advance(256);
         }
-        ItemStack out = be.automation.extractItem(SEED_OUT, 64, false);
+        ItemStack out = new TestItems(be.automation).extractItem(SEED_OUT, 64, false);
         h.assertTrue(out.getCount() == 2 && out.has(CoreModule.ASSAYED.get()), "both seeds come out assayed");
-        h.assertTrue(!be.automation.insertItem(SEED_IN, out.copy(), true).isEmpty(), "assayed seeds are refused");
+        h.assertTrue(!new TestItems(be.automation).insertItem(SEED_IN, out.copy(), true).isEmpty(), "assayed seeds are refused");
         h.assertTrue(CultivarSeedItem.statsVisible(out), "assayed seeds show stats");
         h.assertTrue(LedgerItem.data(be.inventory.getStackInSlot(LEDGER)).knows(wheatKey), "the ledger recorded wheat");
         h.succeed();
     }
 
     /** Touching Assayers form one unit: one handler fills them, hand loading spreads, one Ledger serves all. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void unitSharesInputOutputAndLedger(GameTestHelper h) {
-        ResourceKey<Plant> wheatKey = ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace("wheat"));
-        Holder<Plant> wheat = h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT).getHolderOrThrow(wheatKey);
+        ResourceKey<Plant> wheatKey = ResourceKey.create(CultivarRegistries.PLANT, Identifier.withDefaultNamespace("wheat"));
+        Holder<Plant> wheat = h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).getOrThrow(wheatKey);
         BlockPos a = new BlockPos(0, 1, 1), b = new BlockPos(1, 1, 1), c = new BlockPos(2, 1, 1);
         h.setBlock(a, AssayModule.ENGINE.get());
         h.setBlock(b, AssayModule.BRASS_ENGINE.get());
         h.setBlock(c, AssayModule.CHROMATIC_ENGINE.get());
-        AssayingEngineBlockEntity ea = (AssayingEngineBlockEntity) h.getBlockEntity(a),
-                eb = (AssayingEngineBlockEntity) h.getBlockEntity(b), ec = (AssayingEngineBlockEntity) h.getBlockEntity(c);
+        AssayingEngineBlockEntity ea = h.getBlockEntity(a, AssayingEngineBlockEntity.class),
+                eb = h.getBlockEntity(b, AssayingEngineBlockEntity.class), ec = h.getBlockEntity(c, AssayingEngineBlockEntity.class);
         h.assertTrue(ea.unit().size() == 3, "three touching Assayers form one unit, any tier");
-        h.assertTrue(ea.unitHandler().getSlots() == 9, "one handler covers the unit");
+        h.assertTrue(ea.unitHandler().size() == 9, "one handler covers the unit");
 
         ItemStack rest = eb.insertIntoUnit(CultivarSeedItem.of(Genome.base(wheat)).copyWithCount(9));
         h.assertTrue(rest.isEmpty(), "all seeds fit");
@@ -93,9 +87,9 @@ public final class AssayTests {
     }
 
     /** Family tree: one ancestor cross fully recorded, and half-known hints for crosses the plant leads to. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void familyTreeRecordsAncestryAndHints(GameTestHelper h) {
-        var mutations = h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.MUTATION);
+        var mutations = h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.MUTATION);
         var m = mutations.stream().findFirst().orElse(null);
         if (m == null) {
             h.succeed();
@@ -103,7 +97,7 @@ public final class AssayTests {
         }
         BlockPos pos = new BlockPos(1, 1, 1);
         h.setBlock(pos, AssayModule.ENGINE.get());
-        AssayingEngineBlockEntity be = (AssayingEngineBlockEntity) h.getBlockEntity(pos);
+        AssayingEngineBlockEntity be = h.getBlockEntity(pos, AssayingEngineBlockEntity.class);
 
         ItemStack ledger = new ItemStack(LedgerModule.LEDGER.get());
         h.assertTrue(be.recordFamily(ledger, m.child().unwrapKey().orElseThrow()), "a child with unknown ancestry teaches something");

@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.condition.GrowthContext;
 import com.kragnoth.cultivar.api.condition.GrowthResponse;
 import com.kragnoth.cultivar.content.cloche.ClocheModule;
@@ -10,23 +9,18 @@ import com.kragnoth.cultivar.content.core.condition.LightCondition;
 import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.Optional;
 
 /** Shade and Lamp Cloches override only their own crop's light; neighbours read the real world light. */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ClocheLightTests {
     private ClocheLightTests() {}
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void shadeAndLampOverrideOnlyTheirCrop(GameTestHelper h) {
         var level = h.getLevel();
         BlockState trellis = CropModule.TIMBER_TRELLIS.get().defaultBlockState();

@@ -1,7 +1,7 @@
 package com.kragnoth.cultivar.content.crop.tick;
 
 import com.kragnoth.cultivar.Cultivar;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.Comparator;
 import java.util.List;
@@ -18,7 +18,7 @@ public final class CropTickPhases {
     public static final int BREEDING = 200;
     public static final int GROWTH = 300;
 
-    public record Entry(ResourceLocation id, int priority, CropTickPhase phase) {}
+    public record Entry(Identifier id, int priority, CropTickPhase phase) {}
 
     private static final List<Entry> PHASES = new CopyOnWriteArrayList<>();
 
@@ -30,7 +30,7 @@ public final class CropTickPhases {
 
     private CropTickPhases() {}
 
-    public static synchronized void register(ResourceLocation id, int priority, CropTickPhase phase) {
+    public static synchronized void register(Identifier id, int priority, CropTickPhase phase) {
         PHASES.removeIf(e -> e.id().equals(id));
         PHASES.add(new Entry(id, priority, phase));
         PHASES.sort(Comparator.comparingInt(Entry::priority));

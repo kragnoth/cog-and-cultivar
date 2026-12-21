@@ -1,7 +1,7 @@
 package com.kragnoth.cultivar.client.ponder;
 
 import com.kragnoth.cultivar.client.ClientModule;
-import net.createmod.ponder.foundation.PonderIndex;
+import net.createmod.ponder.api.client.PonderIndex;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 

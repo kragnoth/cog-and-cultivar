@@ -3,13 +3,12 @@ package com.kragnoth.cultivar.compat.jade;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.crop.CropInfo;
+import com.kragnoth.cultivar.content.crop.TrellisBlock;
 import com.kragnoth.cultivar.content.soil.Amendment;
 import com.kragnoth.cultivar.content.soil.SoilAmendments;
+
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.network.chat.Component;
-import java.util.List;
-import com.kragnoth.cultivar.content.crop.TrellisBlock;
-import net.minecraft.resources.ResourceLocation;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -36,10 +35,10 @@ public final class CultivarJadePlugin implements IWailaPlugin {
     enum OllaProvider implements IBlockComponentProvider {
         INSTANCE;
 
-        private static final ResourceLocation UID = Cultivar.id("olla");
+        private static final Identifier UID = Cultivar.id("olla");
 
         @Override
-        public ResourceLocation getUid() {
+        public Identifier getUid() {
             return UID;
         }
 
@@ -54,10 +53,10 @@ public final class CultivarJadePlugin implements IWailaPlugin {
     enum SoilProvider implements IBlockComponentProvider {
         INSTANCE;
 
-        private static final ResourceLocation UID = Cultivar.id("soil_amendment");
+        private static final Identifier UID = Cultivar.id("soil_amendment");
 
         @Override
-        public ResourceLocation getUid() {
+        public Identifier getUid() {
             return UID;
         }
 
@@ -76,10 +75,10 @@ public final class CultivarJadePlugin implements IWailaPlugin {
     enum CropProvider implements IBlockComponentProvider {
         INSTANCE;
 
-        private static final ResourceLocation UID = Cultivar.id("crop");
+        private static final Identifier UID = Cultivar.id("crop");
 
         @Override
-        public ResourceLocation getUid() {
+        public Identifier getUid() {
             return UID;
         }
 

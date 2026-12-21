@@ -1,35 +1,27 @@
 package com.kragnoth.cultivar.content.bed;
 
+import org.jspecify.annotations.Nullable;
+
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.soil.SoilHost;
 import com.kragnoth.cultivar.content.cloche.BellClocheItem;
-import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
-import com.mojang.serialization.MapCodec;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Planter Bed. Right-click with: a soil block to fill it or swap its soil; a trellis to set one on top; a Bell Cloche to cover that
@@ -39,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
  * down (cloche, then trellis, back into stock; plants banked as seeds) and every slot can be pulled. Redstone pauses
  * the plot. Pipes and funnels see the whole connected plot (see {@link BedNetwork}).
  */
-public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.KineticBlock
-        implements com.simibubi.create.foundation.block.IBE<PlanterBedBlockEntity>, com.simibubi.create.content.kinetics.simpleRelays.ICogWheel, SoilHost {
+public class PlanterBedBlock extends com.kragnoth.slagworks.content.kinetics.base.KineticBlock
+        implements com.kragnoth.slagworks.foundation.block.IBE<PlanterBedBlockEntity>, com.kragnoth.slagworks.content.kinetics.simpleRelays.ICogWheel, SoilHost {
 
     public PlanterBedBlock(Properties properties) {
         super(properties);
@@ -78,8 +70,8 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
     }
 
     private static boolean isSoil(Level level, BlockState state) {
-        return level.registryAccess().registryOrThrow(CultivarRegistries.SOIL).stream()
-                .anyMatch(s -> s.blocks().contains(state.getBlockHolder()));
+        return level.registryAccess().lookupOrThrow(CultivarRegistries.SOIL).stream()
+                .anyMatch(s -> s.blocks().contains(state.typeHolder()));
     }
 
     /** A tended bed: weeds scaled by {@code planter_bed.weedMultiplier} (default 0, none). */
@@ -90,36 +82,36 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof PlanterBedBlockEntity bed)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         BlockPos above = pos.above();
         // Trellis: set it on top (stacking further trellises is done on the trellis itself).
         if (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof TrellisBlock trellis) {
             if (!level.getBlockState(above).canBeReplaced()) {
-                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                return InteractionResult.TRY_WITH_EMPTY_HAND;
             }
             if (!level.isClientSide()) {
                 level.setBlock(above, trellis.defaultBlockState(), Block.UPDATE_ALL);
                 level.playSound(null, above, SoundEvents.SCAFFOLDING_PLACE, SoundSource.BLOCKS, 1f, 1f);
                 stack.consume(1, player);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Cloche: cover the trellis above, as if clicked on it.
         if (stack.getItem() instanceof BellClocheItem cloche && level.getBlockState(above).getBlock() instanceof TrellisBlock) {
             BlockState t = level.getBlockState(above);
             if (t.getValue(TrellisBlock.CLOCHE) || t.getValue(TrellisBlock.CROSS) || TrellisBlock.hasSegmentAbove(level, above)) {
-                return ItemInteractionResult.FAIL;
+                return InteractionResult.FAIL;
             }
             if (!level.isClientSide()) {
                 level.setBlock(above, cloche.fit(t), Block.UPDATE_ALL);
                 level.playSound(null, above, SoundEvents.GLASS_PLACE, SoundSource.BLOCKS, 1f, 1f);
                 stack.consume(1, player);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Soil block: fill the bed, or swap its soil (the old soil goes back to the player). Never falls through to
         // vanilla placement, so a soil block can't be set down on top of the bed by accident (sneak still does that).
@@ -127,7 +119,7 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
             BlockState current = bed.soil();
             BlockState incoming = bi.getBlock().defaultBlockState();
             if (current != null && current.is(incoming.getBlock())) {
-                return ItemInteractionResult.FAIL; // already this soil
+                return InteractionResult.FAIL; // already this soil
             }
             if (!level.isClientSide()) {
                 bed.setSoil(incoming);
@@ -137,19 +129,17 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
                     player.getInventory().placeItemBackInInventory(new ItemStack(current.getBlock()));
                 }
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Water bucket.
         if (stack.is(Items.WATER_BUCKET)) {
-            if (!level.isClientSide() && bed.tank.fill(new FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000),
-                    IFluidHandler.FluidAction.SIMULATE) == 1000) {
-                bed.tank.fill(new FluidStack(net.minecraft.world.level.material.Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
+            if (!level.isClientSide() && bed.tank.addWater(1000, false)) {
                 if (!player.getAbilities().instabuild) {
                     player.setItemInHand(hand, new ItemStack(Items.BUCKET));
                 }
                 level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 1f, 1f);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Seeds / fertilizer: into this bed first, then anywhere in the plot (the plot shares its stock).
         for (int slot : new int[]{0, 1, 2, 3, PlanterBedBlockEntity.FERTILIZER}) {
@@ -166,10 +156,10 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
                     player.setItemInHand(hand, rest);
                     level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.6f, 1.2f);
                 }
-                return ItemInteractionResult.sidedSuccess(level.isClientSide());
+                return InteractionResult.SUCCESS;
             }
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
@@ -215,8 +205,8 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moving) {
-        super.neighborChanged(state, level, pos, neighbor, from, moving);
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, net.minecraft.world.level.redstone.@org.jspecify.annotations.Nullable Orientation orientation, boolean moving) {
+        super.neighborChanged(state, level, pos, neighbor, orientation, moving);
         if (level.getBlockEntity(pos) instanceof PlanterBedBlockEntity bed) {
             bed.invalidatePower();
         }
@@ -228,16 +218,8 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return level.getBlockEntity(pos) instanceof PlanterBedBlockEntity bed ? bed.plotComparator() : 0;
-    }
-
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof PlanterBedBlockEntity bed) {
-            bed.dropContents();
-        }
-        super.onRemove(state, level, pos, newState, moving);
     }
 
     /**

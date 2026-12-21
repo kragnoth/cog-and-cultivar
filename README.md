@@ -1,5 +1,7 @@
 # Cog & Cultivar
 
+> **Branch `mc26.1.2`:** the 26.1.2 port, running on Slagworks instead of Create. See `PORTING_26.1.2.md`; the released 1.21.1 mod is on `main`.
+
 A NeoForge 1.21.1 crop-genetics and breeding mod for steampunk/dieselpunk worlds, with deep Create 6 integration. A clean-room reimplementation inspired by AgriCraft's mechanics.
 
 - Design spec: [`docs/design-spec.md`](docs/design-spec.md)

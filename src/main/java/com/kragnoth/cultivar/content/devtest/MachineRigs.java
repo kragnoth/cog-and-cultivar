@@ -22,7 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -81,12 +81,12 @@ final class MachineRigs {
             level.setBlock(p, p.getY() <= o.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
 
-        var plants = level.registryAccess().registryOrThrow(CultivarRegistries.PLANT);
-        Holder<Plant> wheat = plants.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(CultivarRegistries.PLANT,
-                ResourceLocation.withDefaultNamespace("wheat")));
-        Mutation cross = level.registryAccess().registryOrThrow(CultivarRegistries.MUTATION).stream().findFirst().orElse(null);
+        var plants = level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT);
+        Holder<Plant> wheat = plants.getOrThrow(net.minecraft.resources.ResourceKey.create(CultivarRegistries.PLANT,
+                Identifier.withDefaultNamespace("wheat")));
+        Mutation cross = level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION).stream().findFirst().orElse(null);
         Holder<Plant> parentA = cross == null ? wheat : cross.parentA(), parentB = cross == null ? wheat : cross.parentB();
-        List<Holder<Plant>> all = plants.holders().map(h -> (Holder<Plant>) h).toList();
+        List<Holder<Plant>> all = plants.listElements().map(h -> (Holder<Plant>) h).toList();
 
         for (Kind kind : Kind.values()) {
             int large = kind == Kind.PRODUCER || kind == Kind.BREEDER ? 8 : 9;
@@ -203,7 +203,7 @@ final class MachineRigs {
     }
 
     private static BlockState create(String id) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", id)).defaultBlockState();
+        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("slagworks", id)).defaultBlockState();
     }
 
     /** A Planter Bed with farmland, primed with a little stock; a grafting frame on top makes it a breeder. */

@@ -6,15 +6,9 @@
     " P "
   ],
   "key": {
-    "N": {
-      "item": "minecraft:copper_ingot"
-    },
-    "B": {
-      "item": "create:brass_sheet"
-    },
-    "P": {
-      "item": "create:fluid_pipe"
-    }
+    "N": "minecraft:copper_ingot",
+    "B": "slagworks:brass_sheet",
+    "P": "slagworks:fluid_pipe"
   },
   "result": {
     "id": "cultivar:sprinkler",

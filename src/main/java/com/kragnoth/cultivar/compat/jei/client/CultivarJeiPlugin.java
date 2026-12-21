@@ -23,7 +23,7 @@ import com.kragnoth.cultivar.content.irrigation.IrrigationModule;
 import java.util.ArrayList;
 import java.util.Locale;
 import mezz.jei.api.helpers.IGuiHelper;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
@@ -42,9 +42,9 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * JEI integration, discovered by annotation and only loaded when JEI is installed.
@@ -65,7 +65,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
     private static boolean listening;
 
     @Override
-    public ResourceLocation getPluginUid() {
+    public Identifier getPluginUid() {
         return Cultivar.id("jei");
     }
 
@@ -75,14 +75,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
             @Override
             public @Nullable Object getSubtypeData(ItemStack stack, UidContext context) {
                 Genome genome = stack.get(CoreModule.GENOME.get());
-                return genome == null ? null : genome.species().unwrapKey().map(k -> k.location()).orElse(null);
-            }
-
-            @Override
-            @SuppressWarnings("deprecation") // still abstract in JEI 19.21; required until JEI drops it
-            public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
-                Object data = getSubtypeData(stack, context);
-                return data == null ? "" : data.toString();
+                return genome == null ? null : genome.species().unwrapKey().map(k -> k.identifier()).orElse(null);
             }
         };
         registration.registerSubtypeInterpreter(CropModule.SEED.get(), bySpecies);
@@ -93,11 +86,11 @@ public final class CultivarJeiPlugin implements IModPlugin {
 
     record FertilizerPage(Fertilizer fertilizer) {}
 
-    record BlightPage(ResourceLocation id, Weed weed) {}
+    record BlightPage(Identifier id, Weed weed) {}
 
-    static final RecipeType<SoilPage> SOILS = RecipeType.create(Cultivar.MOD_ID, "soil", SoilPage.class);
-    static final RecipeType<BlightPage> BLIGHTS = RecipeType.create(Cultivar.MOD_ID, "blight", BlightPage.class);
-    static final RecipeType<FertilizerPage> FERTILIZERS = RecipeType.create(Cultivar.MOD_ID, "fertilizer", FertilizerPage.class);
+    static final IRecipeType<SoilPage> SOILS = IRecipeType.create(net.minecraft.resources.Identifier.fromNamespaceAndPath(Cultivar.MOD_ID, "soil"), SoilPage.class);
+    static final IRecipeType<BlightPage> BLIGHTS = IRecipeType.create(net.minecraft.resources.Identifier.fromNamespaceAndPath(Cultivar.MOD_ID, "blight"), BlightPage.class);
+    static final IRecipeType<FertilizerPage> FERTILIZERS = IRecipeType.create(net.minecraft.resources.Identifier.fromNamespaceAndPath(Cultivar.MOD_ID, "fertilizer"), FertilizerPage.class);
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
@@ -173,7 +166,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
             return;
         }
         Set<Holder<Plant>> bred = new LinkedHashSet<>();
-        var mutations = level.registryAccess().registryOrThrow(CultivarRegistries.MUTATION);
+        var mutations = level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION);
         for (Mutation m : mutations) {
             // Three pages per cross, one shown at a time: fully known, or half-known with either parent as "?".
             var key = mutations.getResourceKey(m).orElse(null);
@@ -188,11 +181,11 @@ public final class CultivarJeiPlugin implements IModPlugin {
 
         var access = level.registryAccess();
         GROWING.clear();
-        var soilList = access.registryOrThrow(CultivarRegistries.SOIL).stream().toList();
-        var conditioners = access.registryOrThrow(CultivarRegistries.SOIL_CONDITIONER).stream().toList();
+        var soilList = access.lookupOrThrow(CultivarRegistries.SOIL).stream().toList();
+        var conditioners = access.lookupOrThrow(CultivarRegistries.SOIL_CONDITIONER).stream().toList();
         var reach = com.kragnoth.cultivar.content.core.condition.SoilMatch.Reach.of(conditioners,
                 com.kragnoth.cultivar.content.soil.SoilAmendments.maxSteps());
-        access.registryOrThrow(CultivarRegistries.PLANT).holders()
+        access.lookupOrThrow(CultivarRegistries.PLANT).listElements()
                 .forEach(h -> GROWING.add(GrowingCategory.Growing.of(h, soilList, reach)));
         // Every conditioner item (datapacks can add any) gets an info page spelling out what it shifts.
         for (var c : conditioners) {
@@ -202,15 +195,15 @@ public final class CultivarJeiPlugin implements IModPlugin {
         registration.addRecipes(GrowingCategory.TYPE, List.copyOf(GROWING));
         // Harvest pages: what each plant's products list (and clip_products) gives, read from the plant JSONs.
         HARVESTS.clear();
-        access.registryOrThrow(CultivarRegistries.PLANT).holders().map(HarvestCategory.Harvest::of)
+        access.lookupOrThrow(CultivarRegistries.PLANT).listElements().map(HarvestCategory.Harvest::of)
                 .filter(h -> !h.isEmpty()).forEach(HARVESTS::add);
         registration.addRecipes(HarvestCategory.TYPE, List.copyOf(HARVESTS));
-        registration.addRecipes(SOILS, access.registryOrThrow(CultivarRegistries.SOIL).stream().map(SoilPage::new).toList());
-        registration.addRecipes(BLIGHTS, access.registryOrThrow(CultivarRegistries.WEED).entrySet().stream()
-                .map(e -> new BlightPage(e.getKey().location(), e.getValue())).toList());
+        registration.addRecipes(SOILS, access.lookupOrThrow(CultivarRegistries.SOIL).stream().map(SoilPage::new).toList());
+        registration.addRecipes(BLIGHTS, access.lookupOrThrow(CultivarRegistries.WEED).entrySet().stream()
+                .map(e -> new BlightPage(e.getKey().identifier(), e.getValue())).toList());
         registration.addRecipes(FERTILIZERS,
-                access.registryOrThrow(CultivarRegistries.FERTILIZER).stream().map(FertilizerPage::new).toList());
-        List<ItemStack> seeds = access.registryOrThrow(CultivarRegistries.PLANT).holders()
+                access.lookupOrThrow(CultivarRegistries.FERTILIZER).stream().map(FertilizerPage::new).toList());
+        List<ItemStack> seeds = access.lookupOrThrow(CultivarRegistries.PLANT).listElements()
                 .map(h -> MutationCategory.seed(h)).toList();
         registration.addRecipes(AssayCategory.TYPE, List.of(new AssayCategory.Assay(seeds)));
 
@@ -240,16 +233,21 @@ public final class CultivarJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(LedgerModule.LEDGER.get(), MutationCategory.TYPE);
-        registration.addRecipeCatalyst(CropModule.TIMBER_TRELLIS.get(), MutationCategory.TYPE);
-        registration.addRecipeCatalyst(CropModule.IRON_TRELLIS.get(), MutationCategory.TYPE);
-        registration.addRecipeCatalyst(TrialModule.TRIAL_BED.get(), MutationCategory.TYPE);
-        AssayModule.tiers().forEach(b -> registration.addRecipeCatalyst(b.get(), AssayCategory.TYPE));
+        registration.addCraftingStation(MutationCategory.TYPE, LedgerModule.LEDGER.get());
+        registration.addCraftingStation(MutationCategory.TYPE, CropModule.TIMBER_TRELLIS.get());
+        registration.addCraftingStation(MutationCategory.TYPE, CropModule.IRON_TRELLIS.get());
+        registration.addCraftingStation(MutationCategory.TYPE, TrialModule.TRIAL_BED.get());
+        AssayModule.tiers().forEach(b -> registration.addCraftingStation(AssayCategory.TYPE, b.get()));
         for (var trellis : List.of(CropModule.TIMBER_TRELLIS.get(), CropModule.IRON_TRELLIS.get())) {
-            registration.addRecipeCatalyst(trellis, GrowingCategory.TYPE, HarvestCategory.TYPE, SOILS, FERTILIZERS, BLIGHTS);
+            registration.addCraftingStation(GrowingCategory.TYPE, trellis);
+            registration.addCraftingStation(HarvestCategory.TYPE, trellis);
+            registration.addCraftingStation(SOILS, trellis);
+            registration.addCraftingStation(FERTILIZERS, trellis);
+            registration.addCraftingStation(BLIGHTS, trellis);
         }
-        registration.addRecipeCatalyst(PlanterBedModule.BED_ITEM.get(), FERTILIZERS, HarvestCategory.TYPE);
-        registration.addRecipeCatalyst(ToolsModule.PRUNING_SHEARS.get(), HarvestCategory.TYPE);
+        registration.addCraftingStation(FERTILIZERS, PlanterBedModule.BED_ITEM.get());
+        registration.addCraftingStation(HarvestCategory.TYPE, PlanterBedModule.BED_ITEM.get());
+        registration.addCraftingStation(HarvestCategory.TYPE, ToolsModule.PRUNING_SHEARS.get());
     }
 
     @Override
@@ -272,7 +270,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
         if (rt == null) {
             return out;
         }
-        for (RecipeType<?> type : List.of(MutationCategory.TYPE, GrowingCategory.TYPE, HarvestCategory.TYPE, AssayCategory.TYPE, SOILS, BLIGHTS, FERTILIZERS)) {
+        for (IRecipeType<?> type : List.of(MutationCategory.TYPE, GrowingCategory.TYPE, HarvestCategory.TYPE, AssayCategory.TYPE, SOILS, BLIGHTS, FERTILIZERS)) {
             out.put(type.getUid().getPath(), rt.getRecipeManager().createRecipeLookup(type).includeHidden().get().count());
         }
         return out;

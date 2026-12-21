@@ -48,6 +48,6 @@ public class BellClocheItem extends Item {
             }
             ctx.getItemInHand().consume(1, ctx.getPlayer());
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 }

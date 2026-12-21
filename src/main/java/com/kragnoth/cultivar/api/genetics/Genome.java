@@ -49,7 +49,7 @@ public record Genome(Holder<Plant> species, Map<ResourceKey<Stat>, AllelePair> s
         if (pair != null) {
             return pair;
         }
-        Stat def = CultivarRegistries.STAT.get(stat);
+        Stat def = CultivarRegistries.STAT.getValue(stat);
         int min = def == null ? 1 : def.defaultMin();
         return new AllelePair(min, min);
     }

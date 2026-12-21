@@ -1,7 +1,8 @@
 package com.kragnoth.cultivar.content.field;
 
-import com.kragnoth.cultivar.content.crop.CropInfo;
-import com.kragnoth.cultivar.content.crop.plant.PlantStatus;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 import com.kragnoth.cultivar.api.condition.GrowthCondition;
 import com.kragnoth.cultivar.api.condition.GrowthResponse;
@@ -10,8 +11,11 @@ import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.soil.SoilHost;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.core.lookup.SoilLookup;
+import com.kragnoth.cultivar.content.crop.CropInfo;
 import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.crop.plant.PlantCore;
+import com.kragnoth.cultivar.content.crop.plant.PlantStatus;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -21,10 +25,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Planting a Cultivar seed straight on soil. Like a vanilla seed, it only takes on soil it can grow in: the plant's
@@ -93,8 +93,8 @@ public final class FieldPlanting {
             return Result.PLANTED;
         }
         if (player != null && !level.isClientSide()) {
-            player.displayClientMessage(Component.translatable("cultivar.field.wrong_soil", CultivarSeedItem.plantName(genome),
-                    problem.get()).withStyle(ChatFormatting.YELLOW), true);
+            player.sendOverlayMessage(Component.translatable("cultivar.field.wrong_soil", CultivarSeedItem.plantName(genome),
+                    problem.get()).withStyle(ChatFormatting.YELLOW));
         }
         return Result.REFUSED;
     }
@@ -112,7 +112,7 @@ public final class FieldPlanting {
                 || state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || state.is(net.minecraft.world.level.block.Blocks.GRAVEL);
         if (ground && !(state.getBlock() instanceof PlantHolder) && !(state.getBlock() instanceof SoilHost)
                 && SoilLookup.at(level, pos).isEmpty() && level.getBlockState(pos.above()).canBeReplaced()) {
-            player.displayClientMessage(Component.translatable("cultivar.field.not_soil").withStyle(ChatFormatting.YELLOW), true);
+            player.sendOverlayMessage(Component.translatable("cultivar.field.not_soil").withStyle(ChatFormatting.YELLOW));
         }
     }
 

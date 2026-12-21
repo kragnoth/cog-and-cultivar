@@ -12,7 +12,7 @@ import com.kragnoth.cultivar.content.tools.ToolsModule;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,7 +21,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 /**
  * Seed Satchel contents: one row per stored genome with its count and stats (or "not assayed"), Take and Void
@@ -59,7 +59,7 @@ public final class SatchelScreen extends Screen {
     }
 
     private void send(int index, Action action) {
-        PacketDistributor.sendToServer(new SatchelActionPayload(hand, index, action));
+        ClientPacketDistributor.sendToServer(new SatchelActionPayload(hand, index, action));
     }
 
     @Override
@@ -114,16 +114,16 @@ public final class SatchelScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int x = left(), y = top(), h = TOP + ROWS * ROW + 12;
         g.fill(x, y, x + W, y + h, 0xE0201A14);
-        g.renderOutline(x, y, W, h, 0xFFC4943D);
-        super.render(g, mouseX, mouseY, partialTick);
+        g.outline(x, y, W, h, 0xFFC4943D);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         List<SeedSatchelItem.Entry> list = entries();
         int total = list.stream().mapToInt(SeedSatchelItem.Entry::count).sum();
-        g.drawString(font, title.copy().append(" " + total + "/" + SeedSatchelItem.CAPACITY), x + 6, y + 6, 0xF4DF8D, false);
+        g.text(font, title.copy().append(" " + total + "/" + SeedSatchelItem.CAPACITY), x + 6, y + 6, 0xFFF4DF8D, false);
         if (list.isEmpty()) {
-            g.drawString(font, Component.translatable("gui.cultivar.satchel.empty"), x + 6, y + TOP + 4, 0xA0A0A0, false);
+            g.text(font, Component.translatable("gui.cultivar.satchel.empty"), x + 6, y + TOP + 4, 0xFFA0A0A0, false);
         }
         Genetics.Expression expr = Genetics.current();
         for (int r = 0; r < ROWS && scroll + r < list.size(); r++) {
@@ -133,16 +133,16 @@ public final class SatchelScreen extends Screen {
                 g.fill(x + 3, ry - 2, x + W - 3, ry + ROW - 2, 0x22FFFFFF);
             }
             ItemStack icon = CultivarSeedItem.of(e.genome(), e.assayed());
-            g.renderItem(icon, x + 6, ry);
-            g.drawString(font, "x" + e.count(), x + 24, ry + 5, 0xFFFFFF, false);
-            g.drawString(font, stats(e, expr), x + 44, ry + 5, 0xFFFFFF, false);
+            g.item(icon, x + 6, ry);
+            g.text(font, "x" + e.count(), x + 24, ry + 5, 0xFFFFFFFF, false);
+            g.text(font, stats(e, expr), x + 44, ry + 5, 0xFFFFFFFF, false);
             if (mouseX >= x + 6 && mouseX < x + 22 && mouseY >= ry && mouseY < ry + 16) {
-                g.renderTooltip(font, icon, mouseX, mouseY);
+                g.setTooltipForNextFrame(font, icon, mouseX, mouseY);
             }
         }
         if (list.size() > ROWS) {
-            g.drawString(font, (scroll + 1) + "-" + Math.min(list.size(), scroll + ROWS) + " / " + list.size(),
-                    x + 6, y + h - 10, 0x808080, false);
+            g.text(font, (scroll + 1) + "-" + Math.min(list.size(), scroll + ROWS) + " / " + list.size(),
+                    x + 6, y + h - 10, 0xFF808080, false);
         }
     }
 
@@ -154,9 +154,9 @@ public final class SatchelScreen extends Screen {
         MutableComponent out = Component.empty();
         for (var holder : CoreModule.STATS.getEntries()) {
             ResourceKey<Stat> key = holder.getKey();
-            Stat stat = CultivarRegistries.STAT.get(key);
+            Stat stat = CultivarRegistries.STAT.getValue(key);
             int value = Genetics.expressed(e.genome(), key, expr);
-            String label = Component.translatable("stat.cultivar." + key.location().getPath() + ".short").getString();
+            String label = Component.translatable("stat.cultivar." + key.identifier().getPath() + ".short").getString();
             out.append(Component.literal(label + " " + value + "  ").withStyle(s -> s.withColor(stat == null ? 0xFFFFFF : stat.color() & 0xFFFFFF)));
         }
         return out;

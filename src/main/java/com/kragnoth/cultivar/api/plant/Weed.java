@@ -3,7 +3,7 @@ package com.kragnoth.cultivar.api.plant;
 import com.kragnoth.cultivar.api.condition.GrowthCondition;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 
@@ -22,7 +22,7 @@ public record Weed(int stages,
                    boolean lethal,
                    boolean aggressive,
                    List<Product> rakeProducts,
-                   List<ResourceLocation> textures,
+                   List<Identifier> textures,
                    List<GrowthCondition> habitat) {
     public static final Codec<Weed> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(1, 16).optionalFieldOf("stages", 4).forGetter(Weed::stages),
@@ -31,7 +31,7 @@ public record Weed(int stages,
             Codec.BOOL.optionalFieldOf("lethal", false).forGetter(Weed::lethal),
             Codec.BOOL.optionalFieldOf("aggressive", false).forGetter(Weed::aggressive),
             Product.CODEC.listOf().optionalFieldOf("rake_products", List.of()).forGetter(Weed::rakeProducts),
-            ResourceLocation.CODEC.listOf().optionalFieldOf("textures", List.of()).forGetter(Weed::textures),
+            Identifier.CODEC.listOf().optionalFieldOf("textures", List.of()).forGetter(Weed::textures),
             GrowthCondition.CODEC.listOf().optionalFieldOf("habitat", List.of()).forGetter(Weed::habitat)
     ).apply(i, Weed::new));
 

@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.tools;
 
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.core.genetics.Genetics;
@@ -17,7 +19,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-import java.util.List;
 
 /**
  * A clone snipped from a living plant (Pruning Shears or a knife): carries the exact genome. Planted on an empty
@@ -54,21 +55,21 @@ public class CuttingItem extends Item {
             var check = com.kragnoth.cultivar.content.field.FieldPlanting.check(level, ctx.getClickedPos(), genome, ctx.getPlayer());
             if (check != com.kragnoth.cultivar.content.field.FieldPlanting.Result.PASS) {
                 if (check == com.kragnoth.cultivar.content.field.FieldPlanting.Result.PLANTED && !level.isClientSide()) {
-                    boolean took = level.random.nextDouble() < takeChance(genome);
+                    boolean took = level.getRandom().nextDouble() < takeChance(genome);
                     if (took) {
                         com.kragnoth.cultivar.content.field.FieldPlanting.plant(level, ctx.getClickedPos(), genome, START_STAGE,
                                 stack.has(CoreModule.ASSAYED.get()), ctx.getPlayer());
                     } else {
                         level.playSound(null, ctx.getClickedPos(), SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 1f, 1f);
                         if (ctx.getPlayer() != null) {
-                            ctx.getPlayer().displayClientMessage(Component.translatable("item.cultivar.cutting.failed").withStyle(ChatFormatting.GRAY), true);
+                            ctx.getPlayer().sendOverlayMessage(Component.translatable("item.cultivar.cutting.failed").withStyle(ChatFormatting.GRAY));
                         }
                     }
                     if (ctx.getPlayer() == null || !ctx.getPlayer().getAbilities().instabuild) {
                         stack.shrink(1);
                     }
                 }
-                return InteractionResult.sidedSuccess(level.isClientSide());
+                return InteractionResult.SUCCESS;
             }
         }
         if (genome == null || TrellisBlock.isSegment(level, ctx.getClickedPos())
@@ -79,7 +80,7 @@ public class CuttingItem extends Item {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
-        boolean took = level.random.nextDouble() < takeChance(genome) && crop.plant(genome, START_STAGE);
+        boolean took = level.getRandom().nextDouble() < takeChance(genome) && crop.plant(genome, START_STAGE);
         if (took) {
             crop.setAssayed(stack.has(CoreModule.ASSAYED.get()));
         }
@@ -88,7 +89,7 @@ public class CuttingItem extends Item {
         }
         level.playSound(null, ctx.getClickedPos(), took ? SoundEvents.CROP_PLANTED : SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 1f, 1f);
         if (!took && ctx.getPlayer() != null) {
-            ctx.getPlayer().displayClientMessage(Component.translatable("item.cultivar.cutting.failed").withStyle(ChatFormatting.GRAY), true);
+            ctx.getPlayer().sendOverlayMessage(Component.translatable("item.cultivar.cutting.failed").withStyle(ChatFormatting.GRAY));
         }
         return InteractionResult.CONSUME;
     }
@@ -101,19 +102,19 @@ public class CuttingItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         Genome genome = stack.get(CoreModule.GENOME.get());
         if (genome == null) {
             return;
         }
-        tooltip.add(Component.translatable("item.cultivar.cutting.hint", (int) Math.round(takeChance(genome) * 100))
+        tooltip.accept(Component.translatable("item.cultivar.cutting.hint", (int) Math.round(takeChance(genome) * 100))
                 .withStyle(ChatFormatting.DARK_GREEN));
         if (!CultivarSeedItem.statsVisible(stack)) {
-            tooltip.add(Component.translatable("item.cultivar.seed.unassayed").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.accept(Component.translatable("item.cultivar.seed.unassayed").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
         var expression = Genetics.current();
-        CoreModule.STATS.getEntries().forEach(stat -> tooltip.add(Component.translatable(
+        CoreModule.STATS.getEntries().forEach(stat -> tooltip.accept(Component.translatable(
                 "stat.cultivar." + stat.getId().getPath()).append(": " + Genetics.expressed(genome, stat.getKey(), expression))
                 .withStyle(ChatFormatting.GRAY)));
     }

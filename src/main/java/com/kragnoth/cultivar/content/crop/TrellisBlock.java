@@ -1,35 +1,39 @@
 package com.kragnoth.cultivar.content.crop;
 
-import net.minecraft.world.item.BlockItem;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
+
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Plant;
-import com.kragnoth.cultivar.content.cloche.ClocheModule;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -45,11 +49,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Trellis frame. Holds a crop ({@link CropBlockEntity}); with {@link #CROSS} set it is a grafting frame
@@ -170,9 +169,9 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, BlockPos from, boolean moving) {
-        super.neighborChanged(state, level, pos, neighbor, from, moving);
-        if (!level.isClientSide() && from.equals(pos.above())) {
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighbor, net.minecraft.world.level.redstone.@org.jspecify.annotations.Nullable Orientation orientation, boolean moving) {
+        super.neighborChanged(state, level, pos, neighbor, orientation, moving);
+        if (!level.isClientSide()) { // 26.1 no longer says which neighbour changed
             CropBlockEntity.resolve(level, pos).ifPresent(CropBlockEntity::clampToSpace);
         }
     }
@@ -185,10 +184,9 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level,
-                                     BlockPos pos, BlockPos neighborPos) {
+    protected BlockState updateShape(BlockState state, net.minecraft.world.level.LevelReader level, net.minecraft.world.level.ScheduledTickAccess tickAccess, BlockPos pos, Direction dir, BlockPos neighborPos, BlockState neighbor, net.minecraft.util.RandomSource random) {
         return dir == Direction.DOWN && !state.canSurvive(level, pos) ? Blocks.AIR.defaultBlockState()
-                : super.updateShape(state, dir, neighbor, level, pos, neighborPos);
+                : super.updateShape(state, level, tickAccess, pos, dir, neighborPos, neighbor, random);
     }
 
     // ---------------------------------------------------------------- ticking
@@ -211,24 +209,24 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
     // ---------------------------------------------------------------- interaction
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         // Another trellis on the top face stacks a segment (normal block placement).
         if (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof TrellisBlock && hit.getDirection() == Direction.UP) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         // Segments act on behalf of the plant rooted below.
         if (isSegment(level, pos)) {
             BlockPos base = CropBlockEntity.resolve(level, pos).map(BlockEntity::getBlockPos).orElse(pos);
-            return base.equals(pos) ? ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
+            return base.equals(pos) ? InteractionResult.TRY_WITH_EMPTY_HAND
                     : useItemOn(stack, level.getBlockState(base), level, base, player, hand, hit);
         }
         if (!(level.getBlockEntity(pos) instanceof CropBlockEntity crop)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         // Cultivar tools (spade, shears, satchel) handle the click themselves via Item#useOn.
         if (stack.is(CROP_TOOLS)) {
-            return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         // Hoe clears weeds.
         if (stack.is(ItemTags.HOES) && crop.hasWeed()) {
@@ -237,16 +235,16 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 level.playSound(null, pos, SoundEvents.HOE_TILL, SoundSource.BLOCKS, 1f, 1f);
                 stack.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Fertilizers (datapack registry: bone meal, seed meal...) push growth or trigger a cross.
         var fertilizer = com.kragnoth.cultivar.content.core.lookup.FertilizerLookup.forItem(level, stack);
         if (fertilizer.isPresent()) {
-            if (level instanceof ServerLevel server && crop.fertilize(server, server.random, fertilizer.get())) {
+            if (level instanceof ServerLevel server && crop.fertilize(server, server.getRandom(), fertilizer.get())) {
                 stack.consume(1, player);
                 server.levelEvent(1505, pos, 0);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Knives (and anything else tagged cultivar:clippers) clip like Pruning Shears.
         if (stack.is(CLIPPERS) && crop.hasPlant()) {
@@ -254,7 +252,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 level.playSound(null, pos, SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 1f, 1.2f);
                 stack.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Same-tier trellis on an empty frame makes a grafting frame.
         if (stack.is(asItem()) && !state.getValue(CROSS) && !state.getValue(CLOCHE) && !crop.hasPlant()
@@ -264,7 +262,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 level.playSound(null, pos, SoundEvents.SCAFFOLDING_PLACE, SoundSource.BLOCKS, 1f, 1f);
                 stack.consume(1, player);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         // Planting.
         Optional<Genome> genome = genomeFor(stack, level);
@@ -274,9 +272,9 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 CropInfo.warnAfterPlanting(crop.plant(), player);
                 stack.consume(1, player);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
@@ -295,21 +293,21 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 level.playSound(null, pos, SoundEvents.GLASS_HIT, SoundSource.BLOCKS, 1f, 1.2f);
                 crop.invalidateInfluence();
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (player.isShiftKeyDown() && state.getValue(CROSS)) {
             if (!level.isClientSide()) {
                 level.setBlock(pos, state.setValue(CROSS, false), UPDATE_ALL);
                 player.getInventory().placeItemBackInInventory(new ItemStack(asItem()));
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (crop.isMature()) {
             if (!level.isClientSide()) {
                 crop.harvest(drop -> popResource(level, pos, drop));
                 level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
     }
@@ -326,8 +324,8 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         if (stack.isEmpty()) {
             return Optional.empty();
         }
-        return level.registryAccess().registryOrThrow(CultivarRegistries.PLANT).holders()
-                .filter(h -> h.value().seeds().map(set -> set.contains(stack.getItemHolder())).orElse(false))
+        return level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT).listElements()
+                .filter(h -> h.value().seeds().map(set -> set.contains(stack.typeHolder())).orElse(false))
                 .findFirst()
                 .map(h -> Genome.base((Holder<Plant>) h));
     }
@@ -353,7 +351,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return CropBlockEntity.resolve(level, pos).map(CropBlockEntity::comparatorSignal).orElse(0);
     }
 }

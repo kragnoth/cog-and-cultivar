@@ -1,6 +1,9 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.minecraft.world.level.material.Fluid;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.content.bed.PlanterBedBlockEntity;
 import com.kragnoth.cultivar.content.bed.PlanterBedModule;
@@ -8,58 +11,50 @@ import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.crop.CropModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.items.IItemHandler;
 
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class PlanterBedTests {
     private PlanterBedTests() {}
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void bedPlotPlantsWatersHarvestsAndShares(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos a = new BlockPos(1, 1, 1), b = new BlockPos(2, 1, 1);
         h.setBlock(a, PlanterBedModule.BED.get());
         h.setBlock(b, PlanterBedModule.BED.get());
-        PlanterBedBlockEntity bedA = (PlanterBedBlockEntity) h.getBlockEntity(a);
-        PlanterBedBlockEntity bedB = (PlanterBedBlockEntity) h.getBlockEntity(b);
+        PlanterBedBlockEntity bedA = h.getBlockEntity(a, PlanterBedBlockEntity.class);
+        PlanterBedBlockEntity bedB = h.getBlockEntity(b, PlanterBedBlockEntity.class);
         bedA.setSoil(Blocks.FARMLAND.defaultBlockState());
         h.setBlock(a.above(), CropModule.TIMBER_TRELLIS.get());
 
         // Feed through bed B: the whole plot shares it.
-        IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(b), Direction.UP);
-        IFluidHandler fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, h.absolutePos(b), Direction.UP);
+        TestItems items = TestItems.at(level, h.absolutePos(b), Direction.UP);
+        ResourceHandler<FluidResource> fluids = level.getCapability(Capabilities.Fluid.BLOCK, h.absolutePos(b), Direction.UP);
         h.assertTrue(items.getSlots() == 2 * PlanterBedBlockEntity.SLOTS, "two touching beds form one plot");
         ItemStack seeds = new ItemStack(Items.WHEAT_SEEDS, 4);
         for (int i = 0; i < items.getSlots() && !seeds.isEmpty(); i++) {
             seeds = items.insertItem(i, seeds, false);
         }
         h.assertTrue(seeds.isEmpty(), "vanilla seeds accepted");
-        h.assertTrue(fluids.fill(new FluidStack(Fluids.WATER, 5000), IFluidHandler.FluidAction.EXECUTE) == 5000, "water spreads across the plot");
+        h.assertTrue(fill(fluids, Fluids.WATER, 5000) == 5000, "water spreads across the plot");
         h.assertTrue(bedA.tank.getFluidAmount() == 2500 && bedB.tank.getFluidAmount() == 2500, "one pipe waters the plot evenly");
 
-        CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(a.above());
+        CropBlockEntity crop = h.getBlockEntity(a.above(), CropBlockEntity.class);
         h.assertTrue(crop.soil().isPresent(), "the bed acts as its soil");
         bedA.work(level, true);
         h.assertTrue(crop.hasPlant(), "bed A planted from seeds stored in bed B");
 
         crop.plant(crop.genome(), crop.genome().species().value().matureStage());
         crop.uproot();
-        crop.plant(com.kragnoth.cultivar.api.genetics.Genome.base(level.registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace("wheat")))), 7);
+        crop.plant(com.kragnoth.cultivar.api.genetics.Genome.base(level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .getOrThrow(ResourceKey.create(CultivarRegistries.PLANT, Identifier.withDefaultNamespace("wheat")))), 7);
         bedA.work(level, true);
         boolean gotWheat = false;
         for (int i = 0; i < items.getSlots(); i++) {
@@ -75,22 +70,22 @@ public final class PlanterBedTests {
     }
 
     private static com.kragnoth.cultivar.api.genetics.Genome wheat(GameTestHelper h, int gain) {
-        var wheat = h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace("wheat")));
+        var wheat = h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .getOrThrow(ResourceKey.create(CultivarRegistries.PLANT, Identifier.withDefaultNamespace("wheat")));
         var stats = new java.util.HashMap<>(com.kragnoth.cultivar.api.genetics.Genome.base(wheat).stats());
         stats.put(com.kragnoth.cultivar.content.core.CoreModule.GAIN.getKey(), new com.kragnoth.cultivar.api.genetics.AllelePair(gain, gain));
         return new com.kragnoth.cultivar.api.genetics.Genome(wheat, stats);
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void bedPlacesAndStripsTrellisAndCloche(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos pos = new BlockPos(1, 1, 1);
         h.setBlock(pos, PlanterBedModule.BED.get());
         h.setBlock(pos.above(), Blocks.AIR); // the test frame's barrier roof sits here
-        PlanterBedBlockEntity bed = (PlanterBedBlockEntity) h.getBlockEntity(pos);
+        PlanterBedBlockEntity bed = h.getBlockEntity(pos, PlanterBedBlockEntity.class);
         bed.setSoil(Blocks.FARMLAND.defaultBlockState());
-        IItemHandler items = level.getCapability(Capabilities.ItemHandler.BLOCK, h.absolutePos(pos), Direction.UP);
+        TestItems items = TestItems.at(level, h.absolutePos(pos), Direction.UP);
         h.assertTrue(items.insertItem(PlanterBedBlockEntity.TRELLIS, new ItemStack(CropModule.TIMBER_TRELLIS.get()), false).isEmpty(),
                 "pipes can feed trellises");
         h.assertTrue(items.insertItem(PlanterBedBlockEntity.CLOCHE, new ItemStack(com.kragnoth.cultivar.content.cloche.ClocheModule.BELL_CLOCHE.get()), false).isEmpty(),
@@ -99,7 +94,7 @@ public final class PlanterBedTests {
         bed.work(level, false);
         h.assertTrue(h.getBlockState(pos.above()).is(CropModule.TIMBER_TRELLIS.get()), "a fed trellis is placed on top, found "
                 + h.getBlockState(pos.above()) + ", supply " + bed.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS));
-        ((CropBlockEntity) h.getBlockEntity(pos.above())).plant(wheat(h, 4), 3);
+        h.getBlockEntity(pos.above(), CropBlockEntity.class).plant(wheat(h, 4), 3);
         bed.work(level, false);
         h.assertTrue(h.getBlockState(pos.above()).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CLOCHE),
                 "a fed cloche covers the planted crop (wheat in daylight: a Bell)");
@@ -128,7 +123,7 @@ public final class PlanterBedTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void bedUpgradesToBetterSeedsAndBanksBredChildren(GameTestHelper h) {
         var level = h.getLevel();
         // Breed mode puts frames on the odd squares of a checkerboard (by world position): pick the breeder by parity.
@@ -137,13 +132,13 @@ public final class PlanterBedTests {
         BlockPos breeder = firstOdd ? first : second, producer = firstOdd ? second : first;
         for (BlockPos p : new BlockPos[]{producer, breeder}) {
             h.setBlock(p, PlanterBedModule.BED.get());
-            ((PlanterBedBlockEntity) h.getBlockEntity(p)).setSoil(Blocks.FARMLAND.defaultBlockState());
+            h.getBlockEntity(p, PlanterBedBlockEntity.class).setSoil(Blocks.FARMLAND.defaultBlockState());
             h.setBlock(p.above(), CropModule.TIMBER_TRELLIS.get());
         }
-        PlanterBedBlockEntity prod = (PlanterBedBlockEntity) h.getBlockEntity(producer);
-        PlanterBedBlockEntity breed = (PlanterBedBlockEntity) h.getBlockEntity(breeder);
-        CropBlockEntity prodCrop = (CropBlockEntity) h.getBlockEntity(producer.above());
-        CropBlockEntity breedCrop = (CropBlockEntity) h.getBlockEntity(breeder.above());
+        PlanterBedBlockEntity prod = h.getBlockEntity(producer, PlanterBedBlockEntity.class);
+        PlanterBedBlockEntity breed = h.getBlockEntity(breeder, PlanterBedBlockEntity.class);
+        CropBlockEntity prodCrop = h.getBlockEntity(producer.above(), CropBlockEntity.class);
+        CropBlockEntity breedCrop = h.getBlockEntity(breeder.above(), CropBlockEntity.class);
 
         prod.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
         prodCrop.plant(wheat(h, 2), 7); // the parent beside the frame: its child is wheat too, so it competes for stock
@@ -152,7 +147,7 @@ public final class PlanterBedTests {
         breed.work(level, false);
         h.assertTrue(breed.isBreeding(), "a bed under a grafting frame becomes a breeder");
         h.setBlock(breeder.above(), h.getBlockState(breeder.above()).setValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS, false));
-        breedCrop = (CropBlockEntity) h.getBlockEntity(breeder.above());
+        breedCrop = h.getBlockEntity(breeder.above(), CropBlockEntity.class);
         breedCrop.plant(wheat(h, 9), 0); // as if just born
         breed.work(level, false);
         h.assertTrue(h.getBlockState(breeder.above()).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS), "frame re-armed");
@@ -171,30 +166,30 @@ public final class PlanterBedTests {
     }
 
     /** A tended bed (default weedMultiplier 0) keeps its crop clean: no new blight, and blight that got in is cleared. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void bedsKeepCropsFreeOfWeeds(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos bed = new BlockPos(1, 1, 1);
         h.setBlock(bed, PlanterBedModule.BED.get());
-        ((PlanterBedBlockEntity) h.getBlockEntity(bed)).setSoil(Blocks.FARMLAND.defaultBlockState());
+        h.getBlockEntity(bed, PlanterBedBlockEntity.class).setSoil(Blocks.FARMLAND.defaultBlockState());
         h.setBlock(bed.above(), CropModule.TIMBER_TRELLIS.get());
-        var crop = (com.kragnoth.cultivar.content.crop.CropBlockEntity) h.getBlockEntity(bed.above());
-        var weed = level.registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.WEED).holders().findFirst().orElseThrow();
+        var crop = h.getBlockEntity(bed.above(), com.kragnoth.cultivar.content.crop.CropBlockEntity.class);
+        var weed = level.registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.WEED).listElements().findFirst().orElseThrow();
         crop.setWeed(weed, 0);
         for (int i = 0; i < 200; i++) {
-            crop.tickWeeds(level, level.random, com.kragnoth.cultivar.api.influence.InfluenceEffects.NONE);
+            crop.tickWeeds(level, level.getRandom(), com.kragnoth.cultivar.api.influence.InfluenceEffects.NONE);
         }
         h.assertTrue(crop.weed() == null, "the bed cleared the blight and none came back");
         h.succeed();
     }
 
     /** Like a Create machine, a bed does nothing without rotation. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void unpoweredBedDoesNothing(GameTestHelper h) {
         BlockPos pos = new BlockPos(1, 1, 1);
         h.setBlock(pos, PlanterBedModule.BED.get());
         h.setBlock(pos.above(), Blocks.AIR);
-        var bed = (PlanterBedBlockEntity) h.getBlockEntity(pos);
+        var bed = h.getBlockEntity(pos, PlanterBedBlockEntity.class);
         bed.setSoil(Blocks.FARMLAND.defaultBlockState());
         bed.inventory.insertItem(PlanterBedBlockEntity.TRELLIS, new ItemStack(CropModule.TIMBER_TRELLIS.get(), 4), false);
         for (int i = 0; i < 400; i++) {
@@ -205,11 +200,11 @@ public final class PlanterBedTests {
     }
 
     /** Beds pick the cloche a plant needs: Shade for dark-lovers in light, Lamp for light-lovers in the dark, else Bell. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void bedsChooseClochesByLightNeed(GameTestHelper h) {
         var level = h.getLevel();
-        var plants = level.registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT);
-        java.util.function.Function<String, com.kragnoth.cultivar.api.plant.Plant> plant = id -> plants.get(ResourceLocation.parse(id));
+        var plants = level.registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT);
+        java.util.function.Function<String, com.kragnoth.cultivar.api.plant.Plant> plant = id -> plants.getValue(Identifier.parse(id));
         BlockPos dark = new BlockPos(1, 1, 1), lit = new BlockPos(1, 1, 3);
         // A sealed stone box: no sky or block light at all.
         for (BlockPos p : BlockPos.betweenClosed(dark.offset(-1, -1, -1), dark.offset(1, 1, 1))) {
@@ -232,7 +227,7 @@ public final class PlanterBedTests {
     }
 
     /** Breed mode sets grafting frames on a checkerboard by itself; Harvest mode takes them down again. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void breedModePlacesFramesHarvestModeRemovesThem(GameTestHelper h) {
         var level = h.getLevel();
         var TB = com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS;
@@ -240,9 +235,9 @@ public final class PlanterBedTests {
         for (BlockPos p : new BlockPos[]{a, b}) {
             h.setBlock(p, PlanterBedModule.BED.get());
             h.setBlock(p.above(), Blocks.AIR);
-            ((PlanterBedBlockEntity) h.getBlockEntity(p)).setSoil(Blocks.FARMLAND.defaultBlockState());
+            h.getBlockEntity(p, PlanterBedBlockEntity.class).setSoil(Blocks.FARMLAND.defaultBlockState());
         }
-        PlanterBedBlockEntity bedA = (PlanterBedBlockEntity) h.getBlockEntity(a), bedB = (PlanterBedBlockEntity) h.getBlockEntity(b);
+        PlanterBedBlockEntity bedA = h.getBlockEntity(a, PlanterBedBlockEntity.class), bedB = h.getBlockEntity(b, PlanterBedBlockEntity.class);
         bedA.inventory.setStackInSlot(PlanterBedBlockEntity.TRELLIS, new ItemStack(CropModule.TIMBER_TRELLIS.get(), 8));
         h.assertTrue(bedA.plotMode() == com.kragnoth.cultivar.content.bed.BedMode.HARVEST, "new plots start in Harvest");
         bedA.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
@@ -257,7 +252,7 @@ public final class PlanterBedTests {
         h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 5, "a frame costs two trellises");
 
         bedA.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.HARVEST);
-        ((PlanterBedBlockEntity) h.getBlockEntity(frame)).work(level, false);
+        h.getBlockEntity(frame, PlanterBedBlockEntity.class).work(level, false);
         h.assertTrue(!h.getBlockState(frame.above()).getValue(TB), "Harvest takes the frame down to a plain trellis");
         h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount()
                 + bedB.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 6, "and stocks the spare trellis");
@@ -265,16 +260,16 @@ public final class PlanterBedTests {
     }
 
     /** Breed mode never harvests: ripe plants stay as parents, and a better stocked seed of the species replants them. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void breedModeKeepsParentsAndUpgrades(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos pos = new BlockPos(1, 1, 1);
         h.setBlock(pos, PlanterBedModule.BED.get());
         h.setBlock(pos.above(), CropModule.TIMBER_TRELLIS.get());
-        PlanterBedBlockEntity bed = (PlanterBedBlockEntity) h.getBlockEntity(pos);
+        PlanterBedBlockEntity bed = h.getBlockEntity(pos, PlanterBedBlockEntity.class);
         bed.setSoil(Blocks.FARMLAND.defaultBlockState());
         bed.setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
-        CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(pos.above());
+        CropBlockEntity crop = h.getBlockEntity(pos.above(), CropBlockEntity.class);
         var plain = wheat(h, 1);
         crop.plant(plain, 7);
         h.assertTrue(crop.isMature(), "a ripe wheat parent");
@@ -290,5 +285,13 @@ public final class PlanterBedTests {
         bed.work(level, false);
         h.assertTrue(crop.genome() != null && crop.genome().equals(better) && !crop.isMature(), "a better seed replants it at once");
         h.succeed();
+    }
+
+    private static int fill(ResourceHandler<FluidResource> tank, Fluid fluid, int amount) {
+        try (Transaction tx = Transaction.openRoot()) {
+            int in = tank.insert(FluidResource.of(fluid), amount, tx);
+            tx.commit();
+            return in;
+        }
     }
 }

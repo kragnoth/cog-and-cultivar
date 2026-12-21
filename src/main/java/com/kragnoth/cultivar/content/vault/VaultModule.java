@@ -34,11 +34,11 @@ public final class VaultModule implements CultivarModule {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, Cultivar.MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Cultivar.MOD_ID);
 
-    public static final DeferredBlock<SeedVaultBlock> VAULT = BLOCKS.register("seed_vault",
-            () -> new SeedVaultBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
-                    .noOcclusion().ignitedByLava()));
-    public static final DeferredItem<SeedVaultItem> VAULT_ITEM = ITEMS.register("seed_vault",
-            () -> new SeedVaultItem(VAULT.get(), new Item.Properties().fireResistant()));
+    public static final DeferredBlock<SeedVaultBlock> VAULT = BLOCKS.registerBlock("seed_vault", SeedVaultBlock::new,
+            () -> BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5f).sound(SoundType.WOOD)
+                    .noOcclusion().ignitedByLava());
+    public static final DeferredItem<SeedVaultItem> VAULT_ITEM = ITEMS.registerItem("seed_vault",
+            props -> new SeedVaultItem(VAULT.get(), props), () -> new Item.Properties().fireResistant().useBlockDescriptionPrefix());
 
     public static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Cultivar.MOD_ID);
@@ -49,7 +49,7 @@ public final class VaultModule implements CultivarModule {
 
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SeedVaultBlockEntity>> VAULT_BE =
-            BLOCK_ENTITIES.register("seed_vault", () -> BlockEntityType.Builder.of(SeedVaultBlockEntity::new, VAULT.get()).build(null));
+            BLOCK_ENTITIES.register("seed_vault", () -> new BlockEntityType<>(SeedVaultBlockEntity::new, VAULT.get()));
 
     public static final DeferredHolder<MenuType<?>, MenuType<VaultMenu>> VAULT_MENU =
             MENUS.register("seed_vault", () -> IMenuTypeExtension.create(VaultMenu::new));
@@ -66,7 +66,7 @@ public final class VaultModule implements CultivarModule {
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
         COMPONENTS.register(modBus);
-        modBus.addListener((RegisterCapabilitiesEvent e) -> e.registerBlock(Capabilities.ItemHandler.BLOCK,
+        modBus.addListener((RegisterCapabilitiesEvent e) -> e.registerBlock(Capabilities.Item.BLOCK,
                 (level, pos, state, be, side) -> {
                     SeedVaultBlockEntity v = SeedVaultBlock.vault(level, pos, state);
                     if (v == null) {

@@ -1,28 +1,23 @@
 package com.kragnoth.cultivar.content.trial;
 
-import com.mojang.serialization.MapCodec;
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Trial Bed. Right-click with seeds or a Ledger to load the plot; sneak with an empty hand takes the Ledger back. It sets
  * up its own trellises. Needs rotation (cogwheel beside it or shaft below); redstone pauses the plot.
  */
-public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.KineticBlock
-        implements com.simibubi.create.foundation.block.IBE<TrialBedBlockEntity>, com.simibubi.create.content.kinetics.simpleRelays.ICogWheel,
+public class TrialBedBlock extends com.kragnoth.slagworks.content.kinetics.base.KineticBlock
+        implements com.kragnoth.slagworks.foundation.block.IBE<TrialBedBlockEntity>, com.kragnoth.slagworks.content.kinetics.simpleRelays.ICogWheel,
         com.kragnoth.cultivar.api.soil.SoilHost {
 
     public TrialBedBlock(Properties properties) {
@@ -62,10 +57,10 @@ public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.Kin
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof TrialBedBlockEntity bed)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         // Into this bed first, then anywhere in the plot (seeds are shared plot stock; one Ledger serves the plot).
         boolean valid = false;
@@ -73,7 +68,7 @@ public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.Kin
             valid |= bed.inventory.isItemValid(slot, stack);
         }
         if (!valid) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (!level.isClientSide()) {
             ItemStack rest = stack;
@@ -90,7 +85,7 @@ public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.Kin
             player.setItemInHand(hand, rest);
             level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_FRAME_ADD_ITEM, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.2f);
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -115,7 +110,7 @@ public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.Kin
                 }
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -124,24 +119,16 @@ public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.Kin
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return level.getBlockEntity(pos) instanceof TrialBedBlockEntity bed ? bed.comparatorSignal() : 0;
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, BlockPos from, boolean moving) {
-        super.neighborChanged(state, level, pos, neighbor, from, moving);
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.block.Block neighbor, net.minecraft.world.level.redstone.@org.jspecify.annotations.Nullable Orientation orientation, boolean moving) {
+        super.neighborChanged(state, level, pos, neighbor, orientation, moving);
         if (level.getBlockEntity(pos) instanceof TrialBedBlockEntity bed) {
             bed.invalidatePower();
         }
-    }
-
-    @Override
-    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof TrialBedBlockEntity bed) {
-            bed.dropContents();
-        }
-        super.onRemove(state, level, pos, newState, moving);
     }
 
     /** Beds don't rotate; sneak-wrench picks them up (contents drop). */

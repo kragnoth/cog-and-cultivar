@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.soil.SoilLevels;
 import com.kragnoth.cultivar.content.core.CoreModule;
@@ -23,7 +23,7 @@ import com.kragnoth.cultivar.content.soil.SoilAmendments;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -129,7 +129,7 @@ public final class CropInfo {
             out.add(lightLine(s.level(), s.pos(), s.state()));
         }
         for (InfluenceLookup.Active active : s.influences()) {
-            ResourceLocation id = active.id().location();
+            Identifier id = active.id().identifier();
             out.add(Component.translatableWithFallback("influence." + id.getNamespace() + "." + id.getPath(), id.getPath())
                     .append(" " + Math.round(active.strength() * 100) + "%").withStyle(ChatFormatting.GOLD));
         }
@@ -140,7 +140,7 @@ public final class CropInfo {
     }
 
     private static Component weedLine(Holder<Weed> weed, int stage) {
-        ResourceLocation id = weed.unwrapKey().map(k -> k.location()).orElse(ResourceLocation.withDefaultNamespace("weed"));
+        Identifier id = weed.unwrapKey().map(k -> k.identifier()).orElse(Identifier.withDefaultNamespace("weed"));
         return Component.translatableWithFallback("weed." + id.getNamespace() + "." + id.getPath(), id.getPath())
                 .append(" " + (stage + 1) + "/" + weed.value().stages()).withStyle(ChatFormatting.RED);
     }
@@ -185,7 +185,7 @@ public final class CropInfo {
      * After planting: if it won't grow where it stands, an action-bar hint naming the first problem ("Planted, but it
      * won't grow here yet: ✘ Light 9+ (here: 4)"). Server side.
      */
-    public static void warnAfterPlanting(PlantCore plant, @Nullable net.minecraft.world.entity.player.Player player) {
+    public static void warnAfterPlanting(PlantCore plant, net.minecraft.world.entity.player.@Nullable Player player) {
         if (player == null || plant.genome() == null) {
             return;
         }
@@ -197,8 +197,8 @@ public final class CropInfo {
             default -> null;
         };
         if (why != null) {
-            player.displayClientMessage(Component.translatable("cultivar.planting.wont_grow", why.copy().getString().strip())
-                    .withStyle(status.kind() == PlantStatus.Kind.STALLED ? ChatFormatting.YELLOW : ChatFormatting.RED), true);
+            player.sendOverlayMessage(Component.translatable("cultivar.planting.wont_grow", why.copy().getString().strip())
+                    .withStyle(status.kind() == PlantStatus.Kind.STALLED ? ChatFormatting.YELLOW : ChatFormatting.RED));
         }
     }
 
@@ -211,7 +211,7 @@ public final class CropInfo {
         }
         out.add(Component.translatable("cultivar.yield.header").withStyle(ChatFormatting.GRAY));
         for (PlantStatus.Yield y : yields) {
-            MutableComponent line = Component.literal("  ").append(y.product().item().value().getDescription()).append(": ");
+            MutableComponent line = Component.literal("  ").append(y.product().item().value().getDefaultInstance().getHoverName()).append(": ");
             if (known) {
                 line.append(Component.translatable("cultivar.yield.exact", Math.round(y.chance() * 100),
                         String.format(Locale.ROOT, "%.1f", y.average())));
@@ -274,7 +274,7 @@ public final class CropInfo {
         var ctx = frame.growthContext(frame.soil());
         boolean possible = false;
         java.util.LinkedHashMap<String, Component> blockers = new java.util.LinkedHashMap<>();
-        for (Mutation m : level.registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.MUTATION)) {
+        for (Mutation m : level.registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.MUTATION)) {
             if (!anyPair(ripe, m)) {
                 continue;
             }

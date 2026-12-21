@@ -1,5 +1,11 @@
 package com.kragnoth.cultivar.content.assay;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Mutation;
@@ -10,13 +16,14 @@ import com.kragnoth.cultivar.content.ledger.LedgerItem;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
 import com.kragnoth.cultivar.core.plot.PlotItemHandler;
 import com.kragnoth.cultivar.core.plot.PlotTracker;
-import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
-import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.kragnoth.cultivar.core.transfer.AutomationView;
+import com.kragnoth.cultivar.core.transfer.SlotInventory;
+import com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity;
+import com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -27,14 +34,10 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * One Assayer. Touching Assayers (any tier) form a <b>unit</b>, like a Planter Bed plot: one pipe, funnel or hand
@@ -51,9 +54,9 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     /** Ticks between spreading queued seeds to idle members. */
     private static final int SPREAD_INTERVAL = 10;
 
-    public final ItemStackHandler inventory = new ItemStackHandler(3) {
+    public final SlotInventory inventory = new SlotInventory(3) {
         @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+        public boolean isItemValid(int slot, ItemStack stack) {
             return switch (slot) {
                 case SEED_IN -> isAssayable(stack);
                 case LEDGER -> stack.getItem() instanceof LedgerItem;
@@ -74,37 +77,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     };
 
     /** Automation view of this member: inputs can be inserted, only outputs extracted. */
-    public final IItemHandler automation = new IItemHandler() {
-        @Override
-        public int getSlots() {
-            return 3;
-        }
-
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            return inventory.getStackInSlot(slot);
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot <= LEDGER ? inventory.insertItem(slot, stack, simulate) : stack;
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot >= SEED_OUT ? inventory.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return inventory.getSlotLimit(slot);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot <= LEDGER && inventory.isItemValid(slot, stack);
-        }
-    };
+    public final ResourceHandler<ItemResource> automation = new AutomationView(inventory, slot -> slot <= LEDGER, slot -> slot >= SEED_OUT);
 
     private final PlotTracker<AssayingEngineBlockEntity> unit = new PlotTracker<>(this, AssayingEngineBlockEntity.class,
             CultivarServerConfig.SPEC.isLoaded() ? CultivarServerConfig.ASSAY_MAX_UNIT.get() : 81, be -> be.unit);
@@ -140,7 +113,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     }
 
     /** One handler for the whole unit: each member's input, ledger and output slots end to end. */
-    public IItemHandler unitHandler() {
+    public ResourceHandler<ItemResource> unitHandler() {
         return new PlotItemHandler(() -> unit().stream().map(b -> b.automation).toList());
     }
 
@@ -230,7 +203,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     @Override
     public void tick() {
         super.tick();
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
         if ((level.getGameTime() + worldPosition.asLong()) % SPREAD_INTERVAL == 0) {
@@ -281,7 +254,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
         if (ledger != null && genome != null) {
             genome.species().unwrapKey().ifPresent(key -> {
                 LedgerItem.record(ledger, key);
-                if (level != null && level.random.nextDouble() < familyChance()) {
+                if (level != null && level.getRandom().nextDouble() < familyChance()) {
                     recordFamily(ledger, key);
                 }
             });
@@ -290,7 +263,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
             }
         }
         if (level != null) {
-            com.simibubi.create.AllSoundEvents.CLIPBOARD_CHECKMARK.playOnServer(level, worldPosition, 0.5f, 1f);
+            level.playSound(null, worldPosition, com.kragnoth.slagworks.AllSoundEvents.CONFIRM.get(), SoundSource.BLOCKS, 0.5f, 1f);
         }
         if (level instanceof ServerLevel server) { // a few green specks as the sprout is read and pulled
             server.sendParticles(ParticleTypes.HAPPY_VILLAGER, worldPosition.getX() + 0.5, worldPosition.getY() + 1.05,
@@ -319,7 +292,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
         if (level == null) {
             return false;
         }
-        var crosses = level.registryAccess().registryOrThrow(CultivarRegistries.MUTATION);
+        var crosses = level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION);
         boolean learned = false;
 
         // Ancestry, breadth first up the tree.
@@ -340,7 +313,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
         LedgerItem.Data known = LedgerItem.data(ledger);
         List<Mutation> open = ancestry.stream().filter(m -> !fullyKnown(known, m)).toList();
         if (!open.isEmpty()) {
-            Mutation m = open.get(level.random.nextInt(open.size()));
+            Mutation m = open.get(level.getRandom().nextInt(open.size()));
             for (var plant : List.of(m.parentA(), m.parentB(), m.child())) {
                 plant.unwrapKey().ifPresent(k -> LedgerItem.record(ledger, k));
             }
@@ -407,17 +380,23 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     }
 
     @Override
-    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.write(tag, registries, clientPacket);
-        tag.put("Inventory", inventory.serializeNBT(registries));
+    public void destroy() {
+        dropContents();
+        super.destroy();
+    }
+
+    @Override
+    protected void write(ValueOutput tag, boolean clientPacket) {
+        super.write(tag, clientPacket);
+        inventory.serialize(tag.child("Inventory"));
         tag.putFloat("Progress", progress);
     }
 
     @Override
-    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.read(tag, registries, clientPacket);
-        inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
-        progress = tag.getFloat("Progress");
+    protected void read(ValueInput tag, boolean clientPacket) {
+        super.read(tag, clientPacket);
+        inventory.deserialize(tag.childOrEmpty("Inventory"));
+        progress = tag.getFloatOr("Progress", 0f);
     }
 
     @Override

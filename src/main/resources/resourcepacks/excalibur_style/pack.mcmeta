@@ -1,6 +1,7 @@
 {
   "pack": {
-    "pack_format": 34,
-    "description": "Cog & Cultivar art kitbashed from Excalibur. Best with the Excalibur resource pack."
+    "description": "Cog & Cultivar art kitbashed from Excalibur. Best with the Excalibur resource pack.",
+    "min_format": 84,
+    "max_format": 84
   }
 }

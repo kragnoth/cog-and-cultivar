@@ -36,17 +36,17 @@ public final class ToolsModule implements CultivarModule {
                     .networkSynchronized(net.minecraft.network.codec.StreamCodec.unit(net.minecraft.util.Unit.INSTANCE)));
 
     public static final DeferredItem<TransplantingSpadeItem> TRANSPLANTING_SPADE = ITEMS.registerItem("transplanting_spade",
-            TransplantingSpadeItem::new, new Item.Properties().durability(250));
+            TransplantingSpadeItem::new, () -> new Item.Properties().durability(250));
     public static final DeferredItem<PruningShearsItem> PRUNING_SHEARS = ITEMS.registerItem("pruning_shears",
-            PruningShearsItem::new, new Item.Properties().durability(238));
+            PruningShearsItem::new, () -> new Item.Properties().durability(238));
     public static final DeferredItem<SeedSatchelItem> SEED_SATCHEL = ITEMS.registerItem("seed_satchel",
-            SeedSatchelItem::new, new Item.Properties().stacksTo(1));
+            SeedSatchelItem::new, () -> new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> BRASS_DIAL = ITEMS.registerSimpleItem("brass_dial");
     /** Held in either hand, shows the crop readout (client overlay). Create goggles show the same readout. */
     /** Milled seeds (Millstone/Crushing Wheels): the end of the cull loop, used as a fertilizer. */
-    public static final DeferredItem<Item> SEED_MEAL = ITEMS.registerItem("seed_meal", Item::new, new Item.Properties());
+    public static final DeferredItem<Item> SEED_MEAL = ITEMS.registerItem("seed_meal", Item::new, () -> new Item.Properties());
     public static final DeferredItem<CuttingItem> CUTTING = ITEMS.registerItem("cutting",
-            CuttingItem::new, new Item.Properties());
+            CuttingItem::new, () -> new Item.Properties());
 
     @Override
     public String id() {

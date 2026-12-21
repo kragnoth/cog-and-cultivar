@@ -19,8 +19,8 @@ public final class SoilLookup {
         if (soilState == null) {
             return Optional.empty();
         }
-        return level.registryAccess().registryOrThrow(CultivarRegistries.SOIL).stream()
-                .filter(soil -> soil.blocks().contains(soilState.getBlockHolder()))
+        return level.registryAccess().lookupOrThrow(CultivarRegistries.SOIL).stream()
+                .filter(soil -> soil.blocks().contains(soilState.typeHolder()))
                 .findFirst();
     }
 

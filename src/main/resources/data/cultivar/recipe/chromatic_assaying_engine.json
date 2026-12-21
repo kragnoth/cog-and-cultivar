@@ -1,4 +1,11 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:registered",
+      "registry": "minecraft:item",
+      "value": "slagworks:chromatic_compound"
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
@@ -6,18 +13,10 @@
     "XAX"
   ],
   "key": {
-    "C": {
-      "item": "create:chromatic_compound"
-    },
-    "B": {
-      "item": "cultivar:bell_cloche"
-    },
-    "X": {
-      "item": "create:precision_mechanism"
-    },
-    "A": {
-      "item": "cultivar:brass_assaying_engine"
-    }
+    "C": "slagworks:chromatic_compound",
+    "B": "cultivar:bell_cloche",
+    "X": "slagworks:precision_mechanism",
+    "A": "cultivar:brass_assaying_engine"
   },
   "result": {
     "id": "cultivar:chromatic_assaying_engine",

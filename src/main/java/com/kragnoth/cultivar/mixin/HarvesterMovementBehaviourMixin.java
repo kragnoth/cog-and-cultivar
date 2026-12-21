@@ -1,8 +1,8 @@
 package com.kragnoth.cultivar.mixin;
 
 import com.kragnoth.cultivar.compat.create.CultivarHarvesting;
-import com.simibubi.create.content.contraptions.actors.harvester.HarvesterMovementBehaviour;
-import com.simibubi.create.content.contraptions.behaviour.MovementContext;
+import com.kragnoth.slagworks.content.contraptions.actors.harvester.HarvesterMovementBehaviour;
+import com.kragnoth.slagworks.content.contraptions.behaviour.MovementContext;
 import net.minecraft.core.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

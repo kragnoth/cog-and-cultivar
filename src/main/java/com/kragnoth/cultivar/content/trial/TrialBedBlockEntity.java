@@ -1,24 +1,25 @@
 package com.kragnoth.cultivar.content.trial;
 
+import java.util.*;
+
+import org.jspecify.annotations.Nullable;
+
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Mutation;
 import com.kragnoth.cultivar.api.plant.Plant;
-import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
 import com.kragnoth.cultivar.content.ledger.LedgerItem;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
-import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.kragnoth.cultivar.core.plot.PlotTracker;
+import com.kragnoth.cultivar.core.transfer.AutomationView;
+import com.kragnoth.cultivar.core.transfer.SlotInventory;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -26,18 +27,12 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import com.kragnoth.cultivar.core.plot.PlotTracker;
-
-import java.util.*;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * Trial Bed: touching Trial Beds form a trial plot that grows and cross-tests the seeds it's fed, with every limiter
@@ -52,13 +47,13 @@ import java.util.*;
  * recipe shows there), and spends one seed of each parent. Inputs: seeds and a Ledger. Output: the Ledger.
  * Only the plot's leader (lowest position) keeps the timer.
  */
-public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.base.KineticBlockEntity {
+public class TrialBedBlockEntity extends com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity {
     public static final int SEED_SLOTS = 2, LEDGER = 2, SLOTS = 3;
     public static final int MAX_BEDS = 128;
 
-    public final ItemStackHandler inventory = new ItemStackHandler(SLOTS) {
+    public final SlotInventory inventory = new SlotInventory(SLOTS) {
         @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+        public boolean isItemValid(int slot, ItemStack stack) {
             if (slot == LEDGER) {
                 return stack.getItem() instanceof LedgerItem;
             }
@@ -78,37 +73,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
     };
 
     /** Automation: seeds and a Ledger go in; the Ledger comes out, and with redstone (dump mode) the seeds too. */
-    public final IItemHandler automation = new IItemHandler() {
-        @Override
-        public int getSlots() {
-            return SLOTS;
-        }
-
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            return inventory.getStackInSlot(slot);
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return inventory.insertItem(slot, stack, simulate);
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == LEDGER || isPlotPowered() ? inventory.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return inventory.getSlotLimit(slot);
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return inventory.isItemValid(slot, stack);
-        }
-    };
+    public final ResourceHandler<ItemResource> automation = new AutomationView(inventory, slot -> true, slot -> slot == LEDGER || isPlotPowered());
 
     private int timer;
     /** Work toward the next cycle: |RPM| / 32 per tick; a cycle every 10 at 32 RPM. */
@@ -123,7 +88,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
     }
 
     @Override
-    public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {}
+    public void addBehaviours(List<com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {}
 
     @Override
     public void tick() {
@@ -152,7 +117,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         if (ledger == null || level == null) {
             return 0;
         }
-        int total = level.registryAccess().registryOrThrow(CultivarRegistries.PLANT).size();
+        int total = level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT).size();
         return total == 0 ? 0 : (int) Math.ceil(LedgerItem.data(ledger).researched().size() * 15.0 / total);
     }
 
@@ -162,7 +127,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         if (ledger == null || level == null) {
             return Component.translatable("cultivar.trial.no_ledger");
         }
-        int total = level.registryAccess().registryOrThrow(CultivarRegistries.PLANT).size();
+        int total = level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT).size();
         return Component.translatable("cultivar.display.trial", LedgerItem.data(ledger).researched().size(), total, untested().size());
     }
 
@@ -213,7 +178,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         var data = LedgerItem.data(ledger);
         Set<ResourceKey<Plant>> stock = stocked();
         List<Mutation> out = new ArrayList<>();
-        for (Mutation m : level.registryAccess().registryOrThrow(CultivarRegistries.MUTATION)) {
+        for (Mutation m : level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION)) {
             var a = m.parentA().unwrapKey();
             var b = m.parentB().unwrapKey();
             var c = m.child().unwrapKey();
@@ -247,7 +212,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         cycleProgress += rpm / 32f;
         if (cycleProgress >= 10) {
             cycleProgress = 0;
-            work(server, server.random);
+            work(server, server.getRandom());
         }
         if (server.getGameTime() % 20 != 0 || !isLeader()) {
             return;
@@ -255,7 +220,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         timer += 20;
         if (timer >= CultivarServerConfig.TRIAL_INTERVAL_MINUTES.get() * 1200) {
             timer = 0;
-            roll(server, server.random, rollChance());
+            roll(server, server.getRandom(), rollChance());
         }
     }
 
@@ -352,7 +317,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         if (childKey.isEmpty() || neighbours.contains(childKey.get())) {
             return; // an ordinary cross, not a mutation
         }
-        for (Mutation m : server.registryAccess().registryOrThrow(CultivarRegistries.MUTATION)) {
+        for (Mutation m : server.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION)) {
             var a = m.parentA().unwrapKey();
             var b = m.parentB().unwrapKey();
             if (m.child().is(childKey.get()) && a.isPresent() && b.isPresent()
@@ -425,9 +390,15 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
     // ---------------------------------------------------------------- persistence / sync / goggles
 
     @Override
-    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.write(tag, registries, clientPacket);
-        tag.put("Inventory", inventory.serializeNBT(registries));
+    public void destroy() {
+        dropContents();
+        super.destroy();
+    }
+
+    @Override
+    protected void write(ValueOutput tag, boolean clientPacket) {
+        super.write(tag, clientPacket);
+        inventory.serialize(tag.child("Inventory"));
         tag.putInt("Timer", timer);
         if (!clientPacket) {
             tag.putFloat("CycleProgress", cycleProgress);
@@ -435,12 +406,12 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
     }
 
     @Override
-    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.read(tag, registries, clientPacket);
-        inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
-        timer = tag.getInt("Timer");
+    protected void read(ValueInput tag, boolean clientPacket) {
+        super.read(tag, clientPacket);
+        inventory.deserialize(tag.childOrEmpty("Inventory"));
+        timer = tag.getIntOr("Timer", 0);
         if (!clientPacket) {
-            cycleProgress = tag.getFloat("CycleProgress");
+            cycleProgress = tag.getFloatOr("CycleProgress", 0f);
         }
     }
 

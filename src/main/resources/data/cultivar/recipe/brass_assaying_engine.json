@@ -6,18 +6,10 @@
     "BAB"
   ],
   "key": {
-    "T": {
-      "item": "cultivar:timber_trellis"
-    },
-    "E": {
-      "item": "create:electron_tube"
-    },
-    "B": {
-      "item": "create:brass_casing"
-    },
-    "A": {
-      "item": "cultivar:assaying_engine"
-    }
+    "T": "cultivar:timber_trellis",
+    "E": "slagworks:electron_tube",
+    "B": "slagworks:brass_casing",
+    "A": "cultivar:assaying_engine"
   },
   "result": {
     "id": "cultivar:brass_assaying_engine",

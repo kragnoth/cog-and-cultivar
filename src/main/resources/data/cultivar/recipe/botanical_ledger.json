@@ -2,15 +2,9 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    {
-      "item": "minecraft:book"
-    },
-    {
-      "item": "create:brass_nugget"
-    },
-    {
-      "item": "minecraft:wheat_seeds"
-    }
+    "minecraft:book",
+    "slagworks:brass_nugget",
+    "minecraft:wheat_seeds"
   ],
   "result": {
     "id": "cultivar:botanical_ledger",

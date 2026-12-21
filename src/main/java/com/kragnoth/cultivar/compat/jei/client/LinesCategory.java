@@ -8,10 +8,10 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -19,14 +19,14 @@ import net.minecraft.world.item.ItemStack;
 final class LinesCategory<T> implements IRecipeCategory<T> {
     static final int LINE = 10;
 
-    private final RecipeType<T> type;
+    private final IRecipeType<T> type;
     private final Component title;
     private final IDrawable icon;
     private final int lines;
     private final Function<T, List<ItemStack>> items;
     private final Function<T, List<Component>> text;
 
-    LinesCategory(IGuiHelper gui, RecipeType<T> type, String titleKey, ItemStack icon, int lines,
+    LinesCategory(IGuiHelper gui, IRecipeType<T> type, String titleKey, ItemStack icon, int lines,
                   Function<T, List<ItemStack>> items, Function<T, List<Component>> text) {
         this.type = type;
         this.title = Component.translatable(titleKey);
@@ -37,7 +37,7 @@ final class LinesCategory<T> implements IRecipeCategory<T> {
     }
 
     @Override
-    public RecipeType<T> getRecipeType() {
+    public IRecipeType<T> getRecipeType() {
         return type;
     }
 
@@ -67,11 +67,11 @@ final class LinesCategory<T> implements IRecipeCategory<T> {
     }
 
     @Override
-    public void draw(T recipe, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
+    public void draw(T recipe, IRecipeSlotsView slots, GuiGraphicsExtractor g, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
         int y = 1;
         for (Component line : text.apply(recipe)) {
-            g.drawString(font, line, 24, y, 0x404040, false);
+            g.text(font, line, 24, y, 0x404040, false);
             y += LINE;
         }
     }

@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.crop.PlantHolder;
 import com.kragnoth.cultivar.api.genetics.Genome;
@@ -11,18 +10,15 @@ import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.plant.PlantCore;
 import com.kragnoth.cultivar.content.field.FieldCropBlockEntity;
 import com.kragnoth.cultivar.content.field.FieldCropModule;
-import com.simibubi.create.AllBlocks;
-import com.simibubi.create.content.contraptions.behaviour.MovementContext;
+import com.kragnoth.slagworks.AllBlocks;
+import com.kragnoth.slagworks.content.contraptions.behaviour.MovementContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,8 +28,6 @@ import java.util.List;
  * Mechanical Harvester uses ({@link CultivarHarvesting#tryHarvest}), at the base and at every upper segment. Catches
  * plants whose harvest yields nothing, leaves them unripe-looking, or uproots them.
  */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class HarvestAllCropsTests {
     /** Harvests before "never dropped anything" fails: enough that even chance-only products (3% diamonds) show. */
     private static int attempts(Plant plant) {
@@ -44,38 +38,38 @@ public final class HarvestAllCropsTests {
     private HarvestAllCropsTests() {}
 
     /** Full height exactly when ripe, for every plant (a full-height plant the harvester skips looks like a bug). */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void tallPlantsAreFullHeightOnlyWhenRipe(GameTestHelper h) {
         for (Holder.Reference<Plant> ref : plants(h)) {
             Plant p = ref.value();
             for (int s = 0; s <= p.matureStage(); s++) {
                 boolean full = p.blocksAt(s) == p.height();
                 h.assertTrue(full == (s == p.matureStage()) || p.height() == 1,
-                        ref.key().location() + " stage " + s + ": full height " + full + " but mature " + (s == p.matureStage()));
-                h.assertTrue(s == 0 || p.blocksAt(s) >= p.blocksAt(s - 1), ref.key().location() + " never shrinks while growing");
+                        ref.key().identifier() + " stage " + s + ": full height " + full + " but mature " + (s == p.matureStage()));
+                h.assertTrue(s == 0 || p.blocksAt(s) >= p.blocksAt(s - 1), ref.key().identifier() + " never shrinks while growing");
             }
         }
         h.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @CultivarTest(ticks = 200)
     public static void harvesterReapsEveryFieldCrop(GameTestHelper h) {
         everyPlant(h, (pos, plant) -> {
             h.setBlock(pos, FieldCropModule.FIELD_CROP.get());
-            FieldCropBlockEntity crop = (FieldCropBlockEntity) h.getBlockEntity(pos);
+            FieldCropBlockEntity crop = h.getBlockEntity(pos, FieldCropBlockEntity.class);
             crop.plant().set(Genome.base(plant), plant.value().matureStage(), true);
             return crop.plant();
         });
     }
 
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @CultivarTest(ticks = 200)
     public static void harvesterReapsEveryTrellisCrop(GameTestHelper h) {
         everyPlant(h, (pos, plant) -> {
             int tall = plant.value().blocksAt(plant.value().matureStage());
             for (int i = tall - 1; i >= 0; i--) { // top first so each segment finds its base already there
                 h.setBlock(pos.above(i), CropModule.TIMBER_TRELLIS.get());
             }
-            CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(pos);
+            CropBlockEntity crop = h.getBlockEntity(pos, CropBlockEntity.class);
             h.assertTrue(crop.plant(Genome.base(plant), plant.value().matureStage()), plant.getRegisteredName() + " plants on a trellis");
             return crop.plant();
         });
@@ -89,13 +83,13 @@ public final class HarvestAllCropsTests {
         var level = h.getLevel();
         BlockPos soil = new BlockPos(1, 0, 1), base = soil.above();
         MovementContext context = new MovementContext(level,
-                new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, AllBlocks.MECHANICAL_HARVESTER.getDefaultState(), null), null);
+                new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, AllBlocks.MECHANICAL_HARVESTER.get().defaultBlockState(), null), null);
         for (Holder.Reference<Plant> ref : plants(h)) {
-            String name = ref.key().location().toString();
+            String name = ref.key().identifier().toString();
             Plant p = ref.value();
             int tall = p.blocksAt(p.matureStage());
             clear(h, base);
-            h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+            h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
             PlantCore core = planter.plant(base, ref);
             h.assertTrue(core.isMature(), name + " starts ripe");
             int segment = 0;
@@ -128,7 +122,7 @@ public final class HarvestAllCropsTests {
     }
 
     private static List<Holder.Reference<Plant>> plants(GameTestHelper h) {
-        return h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT).holders()
-                .sorted(java.util.Comparator.comparing(r -> r.key().location().toString())).toList();
+        return h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).listElements()
+                .sorted(java.util.Comparator.comparing(r -> r.key().identifier().toString())).toList();
     }
 }

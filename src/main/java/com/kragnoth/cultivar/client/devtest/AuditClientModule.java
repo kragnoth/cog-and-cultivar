@@ -73,6 +73,6 @@ public final class AuditClientModule implements ClientModule {
             player.sendSystemMessage(Component.literal(" ... " + (a.errors.size() - SHOWN) + " more errors in the report").withStyle(ChatFormatting.RED));
         }
         player.sendSystemMessage(Component.literal(" [open full report]").withStyle(s -> s.withColor(ChatFormatting.AQUA)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, file.toAbsolutePath().toString()))));
+                .withClickEvent(new ClickEvent.OpenFile(file.toAbsolutePath()))));
     }
 }

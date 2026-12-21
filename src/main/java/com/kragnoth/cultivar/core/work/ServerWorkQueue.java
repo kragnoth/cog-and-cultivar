@@ -61,7 +61,7 @@ public final class ServerWorkQueue {
             try {
                 done = task.step(level);
             } catch (RuntimeException e) {
-                Cultivar.LOGGER.error("Deferred task {} failed in {}; dropping it", task, level.dimension().location(), e);
+                Cultivar.LOGGER.error("Deferred task {} failed in {}; dropping it", task, level.dimension().identifier(), e);
                 done = true;
             }
             if (!done) {

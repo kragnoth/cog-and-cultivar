@@ -2,7 +2,7 @@ package com.kragnoth.cultivar.api.crop;
 
 import com.kragnoth.cultivar.api.genetics.Genome;
 import net.minecraft.core.BlockPos;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Read-only view of one planted Cultivar crop, whatever holds it (a trellis today; field crops next). Readouts,

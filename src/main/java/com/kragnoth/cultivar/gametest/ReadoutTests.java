@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Plant;
@@ -16,28 +15,23 @@ import com.kragnoth.cultivar.content.irrigation.IrrigationModule;
 import com.kragnoth.cultivar.content.irrigation.OllaBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraft.world.level.block.FarmlandBlock;
 
 import java.util.List;
 
 /** Readouts: status headline, which need is failing (and what the spot has), yield odds, grafting frames, the Olla. */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ReadoutTests {
     private ReadoutTests() {}
 
     private static Holder<Plant> plant(GameTestHelper h, String id) {
-        return h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.parse(id)));
+        return h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .getOrThrow(ResourceKey.create(CultivarRegistries.PLANT, Identifier.parse(id)));
     }
 
     /** Every translation key used anywhere in the lines, so tests don't depend on English text. */
@@ -59,18 +53,18 @@ public final class ReadoutTests {
         return c.getSiblings().stream().anyMatch(s -> hasKey(s, key));
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void shadedWheatIsStalledByLight(GameTestHelper h) {
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
         BlockPos shaded = new BlockPos(0, 1, 0), open = new BlockPos(2, 1, 0);
         for (BlockPos p : new BlockPos[]{shaded, open}) {
-            h.setBlock(p.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+            h.setBlock(p.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
             h.setBlock(p.above(), Blocks.AIR);
         }
         h.setBlock(shaded, ClocheModule.SHADE_CLOCHE.get().fit(CropModule.TIMBER_TRELLIS.get().defaultBlockState()));
         h.setBlock(open, CropModule.TIMBER_TRELLIS.get());
         h.setBlock(new BlockPos(1, 2, 0), Blocks.GLOWSTONE); // bright enough for wheat whatever the sky does
-        CropBlockEntity dark = (CropBlockEntity) h.getBlockEntity(shaded), lit = (CropBlockEntity) h.getBlockEntity(open);
+        CropBlockEntity dark = h.getBlockEntity(shaded, CropBlockEntity.class), lit = h.getBlockEntity(open, CropBlockEntity.class);
         dark.plant(Genome.base(wheat), 1);
         lit.plant(Genome.base(wheat), 1);
         h.runAfterDelay(5, () -> {
@@ -92,31 +86,31 @@ public final class ReadoutTests {
         });
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void noSoilAndPlantingHints(GameTestHelper h) {
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
         BlockPos onStone = new BlockPos(0, 1, 0);
         h.setBlock(onStone.below(), Blocks.STONE);
         h.setBlock(onStone, CropModule.TIMBER_TRELLIS.get());
-        CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(onStone);
+        CropBlockEntity crop = h.getBlockEntity(onStone, CropBlockEntity.class);
         crop.plant(Genome.base(wheat), 0);
         h.assertTrue(PlantStatus.of(crop.plant()).kind() == PlantStatus.Kind.NO_SOIL, "a trellis on stone has no soil");
 
         BlockPos farmland = new BlockPos(2, 0, 0);
-        h.setBlock(farmland, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(farmland, Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(farmland.above(), Blocks.AIR);
         h.assertTrue(FieldPlanting.soilProblem(h.getLevel(), h.absolutePos(farmland.above()), Genome.base(wheat)).isEmpty(),
                 "moist farmland suits wheat: no problem reported");
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void yieldOddsAndBands(GameTestHelper h) {
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
         BlockPos at = new BlockPos(0, 1, 0);
-        h.setBlock(at.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(at.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(at, CropModule.TIMBER_TRELLIS.get());
-        CropBlockEntity crop = (CropBlockEntity) h.getBlockEntity(at);
+        CropBlockEntity crop = h.getBlockEntity(at, CropBlockEntity.class);
         crop.plant(Genome.base(wheat), 0);
         var yields = PlantStatus.yields(crop.plant(), true);
         h.assertTrue(!yields.isEmpty() && yields.stream().allMatch(y -> y.chance() > 0 && y.average() > 0), "wheat has yields");
@@ -126,31 +120,31 @@ public final class ReadoutTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void graftingFrameSaysWhatItWaitsFor(GameTestHelper h) {
         BlockPos frame = new BlockPos(1, 1, 1);
-        h.setBlock(frame.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(frame.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(frame, CropModule.TIMBER_TRELLIS.get().defaultBlockState().setValue(TrellisBlock.CROSS, true));
-        CropBlockEntity cross = (CropBlockEntity) h.getBlockEntity(frame);
+        CropBlockEntity cross = h.getBlockEntity(frame, CropBlockEntity.class);
         h.assertTrue(hasKey(CropInfo.lines(cross), "cultivar.cross.no_parents"), "an empty frame says it has no ripe parents");
 
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
         BlockPos parent = frame.east();
-        h.setBlock(parent.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(parent.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(parent, CropModule.TIMBER_TRELLIS.get());
-        ((CropBlockEntity) h.getBlockEntity(parent)).plant(Genome.base(wheat), wheat.value().matureStage());
+        h.getBlockEntity(parent, CropBlockEntity.class).plant(Genome.base(wheat), wheat.value().matureStage());
         h.assertTrue(hasKey(CropInfo.lines(cross), "cultivar.cross.one_parent"), "one ripe parent can only spread");
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void ollaReadout(GameTestHelper h) {
         BlockPos olla = new BlockPos(1, 0, 1);
         h.setBlock(olla, IrrigationModule.OLLA.get().defaultBlockState().setValue(OllaBlock.FILLED, true));
         h.setBlock(olla.above().east(), Blocks.FARMLAND);
         var lines = OllaBlock.readout(h.getLevel(), h.absolutePos(olla), h.getBlockState(olla));
         h.assertTrue(hasKey(lines, "cultivar.olla.filled") && hasKey(lines, "cultivar.olla.watering"), "filled olla reports what it waters");
-        h.assertTrue(h.getBlockEntity(olla) != null, "olla has a block entity for goggles");
+        h.assertTrue(h.getLevel().getBlockEntity(h.absolutePos(olla)) != null, "olla has a block entity for goggles");
         h.succeed();
     }
 }

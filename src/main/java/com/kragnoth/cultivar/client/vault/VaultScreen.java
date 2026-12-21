@@ -1,5 +1,8 @@
 package com.kragnoth.cultivar.client.vault;
 
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Plant;
@@ -10,17 +13,17 @@ import com.kragnoth.cultivar.content.vault.VaultMenu;
 import com.kragnoth.cultivar.content.vault.VaultPayloads;
 import com.kragnoth.cultivar.content.vault.VaultStorage;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,20 +37,18 @@ import java.util.Optional;
  * a row to take a stack (shift: one). Data arrives a page at a time from the server ({@link VaultPayloads}).
  */
 public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
-    private static final ResourceLocation CHEST = ResourceLocation.withDefaultNamespace("textures/gui/container/generic_54.png");
+    private static final Identifier CHEST = Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
     private static final int COLS = 9, ROWS = 5, TILE = 18, GRID_X = 8, GRID_Y = 18;
     private static final int ROW_H = 12;
 
     private EditBox search;
     private int page;
-    private @Nullable ResourceLocation openSpecies;
+    private @Nullable Identifier openSpecies;
     private int sort;
     private int detailPage;
 
     public VaultScreen(VaultMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title);
-        imageWidth = 176;
-        imageHeight = 222;
+        super(menu, inv, title, 176, 222);
         inventoryLabelY = imageHeight - 94;
     }
 
@@ -56,7 +57,7 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
         super.init();
         search = new EditBox(font, leftPos + 82, topPos + 5, 86, 10, Component.translatable("cultivar.vault.search"));
         search.setBordered(false);
-        search.setTextColor(0xFFFFFF);
+        search.setTextColor(0xFFFFFFFF);
         search.setHint(Component.translatable("cultivar.vault.search").withStyle(ChatFormatting.DARK_GRAY));
         search.setResponder(s -> page = 0);
         addRenderableWidget(search);
@@ -75,26 +76,26 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
         return out;
     }
 
-    private @Nullable Holder<Plant> plant(ResourceLocation id) {
+    private @Nullable Holder<Plant> plant(Identifier id) {
         if (minecraft == null || minecraft.level == null) {
             return null;
         }
-        return minecraft.level.registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolder(ResourceKey.create(CultivarRegistries.PLANT, id)).orElse(null);
+        return minecraft.level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .get(ResourceKey.create(CultivarRegistries.PLANT, id)).orElse(null);
     }
 
-    private ItemStack icon(ResourceLocation id) {
+    private ItemStack icon(Identifier id) {
         Holder<Plant> p = plant(id);
         return p == null ? ItemStack.EMPTY : CultivarSeedItem.of(Genome.base(p));
     }
 
-    private Component name(ResourceLocation id) {
+    private Component name(Identifier id) {
         Holder<Plant> p = plant(id);
         return p == null ? Component.literal(id.toString()) : CultivarSeedItem.plantName(Genome.base(p));
     }
 
-    private void send(VaultPayloads.Action.Kind kind, ResourceLocation species, Optional<Genome> genome, boolean one) {
-        PacketDistributor.sendToServer(VaultPayloads.Action.of(menu.containerId, kind, species, sort, detailPage, genome, one));
+    private void send(VaultPayloads.Action.Kind kind, Identifier species, Optional<Genome> genome, boolean one) {
+        ClientPacketDistributor.sendToServer(VaultPayloads.Action.of(menu.containerId, kind, species, sort, detailPage, genome, one));
     }
 
     private static String compact(long n) {
@@ -110,9 +111,10 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
     // ---------------------------------------------------------------- render
 
     @Override
-    protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
-        g.blit(CHEST, leftPos, topPos, 0, 0, imageWidth, 6 * 18 + 17);
-        g.blit(CHEST, leftPos, topPos + 6 * 18 + 17, 0, 126, imageWidth, 96);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractBackground(g, mouseX, mouseY, partial);
+        g.blit(RenderPipelines.GUI_TEXTURED, CHEST, leftPos, topPos, 0, 0, imageWidth, 6 * 18 + 17, 256, 256);
+        g.blit(RenderPipelines.GUI_TEXTURED, CHEST, leftPos, topPos + 6 * 18 + 17, 0, 126, imageWidth, 96, 256, 256);
         // Cover the chest's slot grid: the vault draws its own tiles and rows there.
         g.fill(leftPos + 7, topPos + 17, leftPos + 169, topPos + 125, 0xFF8B8B8B);
         g.fill(leftPos + 80, topPos + 4, leftPos + 169, topPos + 15, 0xFF000000);
@@ -124,24 +126,23 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-        super.render(g, mouseX, mouseY, partial);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractRenderState(g, mouseX, mouseY, partial);
         if (openSpecies == null) {
             renderSpecies(g, mouseX, mouseY);
         } else {
             renderDetail(g, mouseX, mouseY);
         }
-        renderTooltip(g, mouseX, mouseY);
     }
 
     @Override
-    protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, title, titleLabelX, titleLabelY, 0x404040, false);
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0x404040, false);
-        g.drawString(font, Component.translatable("cultivar.vault.input"), VaultMenu.INPUT_X - 30, VaultMenu.INPUT_Y + 4, 0x404040, false);
+    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        g.text(font, title, titleLabelX, titleLabelY, 0xFF404040, false);
+        g.text(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
+        g.text(font, Component.translatable("cultivar.vault.input"), VaultMenu.INPUT_X - 30, VaultMenu.INPUT_Y + 4, 0xFF404040, false);
     }
 
-    private void renderSpecies(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderSpecies(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         var list = filtered();
         int perPage = COLS * ROWS;
         int pages = Math.max(1, (list.size() + perPage - 1) / perPage);
@@ -150,41 +151,40 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
             var s = list.get(page * perPage + i);
             int x = leftPos + GRID_X + (i % COLS) * TILE, y = topPos + GRID_Y + (i / COLS) * TILE;
             g.fill(x, y, x + 16, y + 16, 0xFF6F6F6F);
-            g.renderItem(icon(s.species()), x, y);
+            g.item(icon(s.species()), x, y);
             String count = compact(s.assayed() + s.unassayed());
-            g.pose().pushPose();
-            g.pose().translate(0, 0, 200);
-            g.pose().scale(0.5f, 0.5f, 1);
-            g.drawString(font, count, (x + 17) * 2 - font.width(count), (y + 12) * 2, 0xFFFFFF, true);
-            g.pose().popPose();
+            g.pose().pushMatrix();
+            g.pose().scale(0.5f, 0.5f);
+            g.text(font, count, (x + 17) * 2 - font.width(count), (y + 12) * 2, 0xFFFFFFFF, true);
+            g.pose().popMatrix();
             if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
                 g.fill(x, y, x + 16, y + 16, 0x60FFFFFF);
-                g.renderComponentTooltip(font, List.of(name(s.species()),
+                g.setComponentTooltipForNextFrame(font, List.of(name(s.species()),
                         Component.translatable("cultivar.vault.tile.assayed", String.format("%,d", s.assayed())).withStyle(ChatFormatting.AQUA),
                         Component.translatable("cultivar.vault.tile.unassayed", String.format("%,d", s.unassayed())).withStyle(ChatFormatting.GRAY),
                         Component.translatable("cultivar.vault.tile.hint").withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
             }
         }
         if (list.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable(menu.species.isEmpty() ? "cultivar.vault.empty" : "cultivar.vault.no_match"),
-                    leftPos + 88, topPos + 60, 0xE0E0E0);
+            g.centeredText(font, Component.translatable(menu.species.isEmpty() ? "cultivar.vault.empty" : "cultivar.vault.no_match"),
+                    leftPos + 88, topPos + 60, 0xFFE0E0E0);
         }
         pager(g, page, pages, mouseX, mouseY);
     }
 
-    private void pager(GuiGraphics g, int page, int pages, int mouseX, int mouseY) {
+    private void pager(GuiGraphicsExtractor g, int page, int pages, int mouseX, int mouseY) {
         int y = topPos + 112;
-        g.drawString(font, "<", leftPos + 10, y + 4, page > 0 ? 0xFFFFFF : 0x606060, true);
-        g.drawString(font, (page + 1) + "/" + pages, leftPos + 22, y + 4, 0x404040, false);
-        g.drawString(font, ">", leftPos + 50, y + 4, page < pages - 1 ? 0xFFFFFF : 0x606060, true);
+        g.text(font, "<", leftPos + 10, y + 4, page > 0 ? 0xFFFFFFFF : 0xFF606060, true);
+        g.text(font, (page + 1) + "/" + pages, leftPos + 22, y + 4, 0xFF404040, false);
+        g.text(font, ">", leftPos + 50, y + 4, page < pages - 1 ? 0xFFFFFFFF : 0xFF606060, true);
     }
 
-    private void renderDetail(GuiGraphics g, int mouseX, int mouseY) {
+    private void renderDetail(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x0 = leftPos + 8, y0 = topPos + 18;
-        g.drawString(font, "←", x0, y0, 0xFFFFFF, true); // back
-        g.drawString(font, name(openSpecies), x0 + 10, y0, 0xFFFFFF, true);
+        g.text(font, "←", x0, y0, 0xFFFFFFFF, true); // back
+        g.text(font, name(openSpecies), x0 + 10, y0, 0xFFFFFFFF, true);
         String sortLabel = Component.translatable("cultivar.vault.sort." + VaultStorage.Sort.values()[sort].name().toLowerCase(Locale.ROOT)).getString();
-        g.drawString(font, sortLabel, leftPos + 168 - font.width(sortLabel), y0, 0xFFE080, true);
+        g.text(font, sortLabel, leftPos + 168 - font.width(sortLabel), y0, 0xFFFFE080, true);
         var d = menu.detail;
         if (d == null || !d.page().species().equals(openSpecies)) {
             return;
@@ -192,10 +192,10 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
         int y = y0 + 12;
         int hx = x0 + 14;
         for (var stat : CoreModule.STATS.getEntries()) { // column heads: the stats' short names
-            g.drawString(font, Component.translatable("stat.cultivar." + stat.getId().getPath() + ".short"), hx, y, 0x404040, false);
+            g.text(font, Component.translatable("stat.cultivar." + stat.getId().getPath() + ".short"), hx, y, 0xFF404040, false);
             hx += 22;
         }
-        g.drawString(font, Component.translatable("cultivar.vault.count"), leftPos + 168 - font.width(Component.translatable("cultivar.vault.count")), y, 0x404040, false);
+        g.text(font, Component.translatable("cultivar.vault.count"), leftPos + 168 - font.width(Component.translatable("cultivar.vault.count")), y, 0xFF404040, false);
         y += 10;
         for (var row : d.rows()) {
             boolean hover = mouseX >= x0 && mouseX < leftPos + 168 && mouseY >= y - 1 && mouseY < y + ROW_H - 1;
@@ -203,23 +203,23 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
                 g.fill(x0 - 1, y - 2, leftPos + 169, y + ROW_H - 2, 0x40FFFFFF);
             }
             ItemStack seed = CultivarSeedItem.of(row.genome(), true);
-            g.pose().pushPose();
-            g.pose().translate(x0, y - 2, 0);
-            g.pose().scale(0.625f, 0.625f, 1);
-            g.renderItem(seed, 0, 0);
-            g.pose().popPose();
+            g.pose().pushMatrix();
+            g.pose().translate(x0, y - 2);
+            g.pose().scale(0.625f, 0.625f);
+            g.item(seed, 0, 0);
+            g.pose().popMatrix();
             int sx = x0 + 14;
             for (var stat : CoreModule.STATS.getEntries()) {
                 int v = Genetics.expressed(row.genome(), stat.getKey(), Genetics.current());
-                g.drawString(font, Integer.toString(v), sx, y, 0xFFFFFF, true);
+                g.text(font, Integer.toString(v), sx, y, 0xFFFFFFFF, true);
                 sx += 22;
             }
             String count = String.format("%,d", row.count());
-            g.drawString(font, count, leftPos + 168 - font.width(count), y, 0xE0E0E0, true);
+            g.text(font, count, leftPos + 168 - font.width(count), y, 0xFFE0E0E0, true);
             y += ROW_H;
         }
         if (d.rows().isEmpty()) {
-            g.drawString(font, Component.translatable("cultivar.vault.none_assayed"), x0 + 14, y, 0xE0E0E0, false);
+            g.text(font, Component.translatable("cultivar.vault.none_assayed"), x0 + 14, y, 0xFFE0E0E0, false);
             y += ROW_H;
         }
         // Unassayed pile.
@@ -227,16 +227,18 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
         if (hoverRaw && d.unassayed() > 0) {
             g.fill(x0 - 1, topPos + 99, leftPos + 169, topPos + 110, 0x40FFFFFF);
         }
-        g.drawString(font, Component.translatable("cultivar.vault.unassayed_row", String.format("%,d", d.unassayed())),
-                x0 + 14, topPos + 101, d.unassayed() > 0 ? 0xC0C0C0 : 0x707070, true);
+        g.text(font, Component.translatable("cultivar.vault.unassayed_row", String.format("%,d", d.unassayed())),
+                x0 + 14, topPos + 101, d.unassayed() > 0 ? 0xFFC0C0C0 : 0xFF707070, true);
         pager(g, d.page().page(), d.page().pages(), mouseX, mouseY);
     }
 
     // ---------------------------------------------------------------- input
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        boolean shift = hasShiftDown();
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mx = event.x(), my = event.y();
+        int button = event.button();
+        boolean shift = event.hasShiftDown();
         if (openSpecies == null) {
             var list = filtered();
             int perPage = COLS * ROWS;
@@ -244,7 +246,7 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
             if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
                 int i = page * perPage + row * COLS + col;
                 if (i < list.size()) {
-                    ResourceLocation s = list.get(i).species();
+                    Identifier s = list.get(i).species();
                     if (button == 0) {
                         openSpecies = s;
                         detailPage = 0;
@@ -258,7 +260,7 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
             if (pagerClick(mx, my, () -> page--, () -> page++)) {
                 return true;
             }
-            return super.mouseClicked(mx, my, button);
+            return super.mouseClicked(event, doubleClick);
         }
         int x0 = leftPos + 8, y0 = topPos + 18;
         if (my >= y0 - 1 && my < y0 + 9) {
@@ -296,7 +298,7 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
                 return true;
             }
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     private boolean pagerClick(double mx, double my, Runnable back, Runnable forward) {
@@ -327,10 +329,10 @@ public class VaultScreen extends AbstractContainerScreen<VaultMenu> {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int mods) {
-        if (search.isFocused() && key != 256) { // let the search box have letters (and E), except Escape
-            return search.keyPressed(key, scan, mods) || search.canConsumeInput() || super.keyPressed(key, scan, mods);
+    public boolean keyPressed(KeyEvent event) {
+        if (search.isFocused() && !event.isEscape()) { // let the search box have letters (and E), except Escape
+            return search.keyPressed(event) || search.canConsumeInput() || super.keyPressed(event);
         }
-        return super.keyPressed(key, scan, mods);
+        return super.keyPressed(event);
     }
 }

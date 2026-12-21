@@ -7,7 +7,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,9 +22,9 @@ public final class VaultPayloads {
 
     /** Server → client: every species in the vault with its assayed and unassayed counts, most first. */
     public record SpeciesList(int containerId, List<Species> rows) implements CustomPacketPayload {
-        public record Species(ResourceLocation species, long assayed, long unassayed) {
+        public record Species(Identifier species, long assayed, long unassayed) {
             static final StreamCodec<ByteBuf, Species> CODEC = StreamCodec.composite(
-                    ResourceLocation.STREAM_CODEC, Species::species, ByteBufCodecs.VAR_LONG, Species::assayed,
+                    Identifier.STREAM_CODEC, Species::species, ByteBufCodecs.VAR_LONG, Species::assayed,
                     ByteBufCodecs.VAR_LONG, Species::unassayed, Species::new);
         }
 
@@ -40,9 +40,9 @@ public final class VaultPayloads {
     }
 
     /** Which page of which species, in which order. */
-    public record Page(ResourceLocation species, int sort, int page, int pages) {
+    public record Page(Identifier species, int sort, int page, int pages) {
         static final StreamCodec<ByteBuf, Page> CODEC = StreamCodec.composite(
-                ResourceLocation.STREAM_CODEC, Page::species, ByteBufCodecs.VAR_INT, Page::sort,
+                Identifier.STREAM_CODEC, Page::species, ByteBufCodecs.VAR_INT, Page::sort,
                 ByteBufCodecs.VAR_INT, Page::page, ByteBufCodecs.VAR_INT, Page::pages, Page::new);
     }
 
@@ -77,7 +77,7 @@ public final class VaultPayloads {
     public record Action(int containerId, Kind kind, Page target, Optional<Genome> genome, boolean one) implements CustomPacketPayload {
         public enum Kind { TAKE_BEST, OPEN, CLOSE, TAKE_GENOME, TAKE_UNASSAYED }
 
-        public static Action of(int containerId, Kind kind, ResourceLocation species, int sort, int page, Optional<Genome> genome, boolean one) {
+        public static Action of(int containerId, Kind kind, Identifier species, int sort, int page, Optional<Genome> genome, boolean one) {
             return new Action(containerId, kind, new Page(species, sort, page, 0), genome, one);
         }
 

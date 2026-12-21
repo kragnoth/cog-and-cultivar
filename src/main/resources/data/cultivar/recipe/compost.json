@@ -1,1 +1,14 @@
-{"type":"minecraft:crafting_shapeless","category":"misc","ingredients":[{"item":"minecraft:dirt"},{"item":"minecraft:bone_meal"},{"item":"minecraft:rotten_flesh"},{"item":"minecraft:rotten_flesh"}],"result":{"id":"cultivar:compost","count":1}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:dirt",
+    "minecraft:bone_meal",
+    "minecraft:rotten_flesh",
+    "minecraft:rotten_flesh"
+  ],
+  "result": {
+    "id": "cultivar:compost",
+    "count": 1
+  }
+}

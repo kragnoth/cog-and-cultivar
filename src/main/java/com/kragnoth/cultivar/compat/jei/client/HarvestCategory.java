@@ -14,11 +14,11 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -48,7 +48,7 @@ final class HarvestCategory implements IRecipeCategory<HarvestCategory.Harvest> 
         }
     }
 
-    static final RecipeType<Harvest> TYPE = RecipeType.create(Cultivar.MOD_ID, "harvest", Harvest.class);
+    static final IRecipeType<Harvest> TYPE = IRecipeType.create(net.minecraft.resources.Identifier.fromNamespaceAndPath(Cultivar.MOD_ID, "harvest"), Harvest.class);
     private static final int OUT_X = 52;
     private static final int PER_ROW = 5;
     private static final int TEXT_Y = 40; // below two rows of output slots
@@ -63,7 +63,7 @@ final class HarvestCategory implements IRecipeCategory<HarvestCategory.Harvest> 
     }
 
     @Override
-    public RecipeType<Harvest> getRecipeType() {
+    public IRecipeType<Harvest> getRecipeType() {
         return TYPE;
     }
 
@@ -106,7 +106,7 @@ final class HarvestCategory implements IRecipeCategory<HarvestCategory.Harvest> 
         int x = OUT_X + (index % PER_ROW) * 18;
         int y = 1 + (index / PER_ROW) * 18;
         builder.addSlot(RecipeIngredientRole.OUTPUT, x, y).setOutputSlotBackground()
-                .addItemStack(new ItemStack(p.item().value(), Math.max(1, p.max())))
+                .add(new ItemStack(p.item().value(), Math.max(1, p.max())))
                 .addRichTooltipCallback((view, tooltip) -> {
                     tooltip.add(Component.translatable("jei.cultivar.harvest.tip", percent(p.chance()), range(p))
                             .withStyle(ChatFormatting.GRAY));
@@ -117,7 +117,7 @@ final class HarvestCategory implements IRecipeCategory<HarvestCategory.Harvest> 
     }
 
     @Override
-    public void draw(Harvest h, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
+    public void draw(Harvest h, IRecipeSlotsView slots, GuiGraphicsExtractor g, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
         arrow.draw(g, 26, 1);
         int y = TEXT_Y;
@@ -130,14 +130,14 @@ final class HarvestCategory implements IRecipeCategory<HarvestCategory.Harvest> 
         }
         for (Component line : lines) {
             if (used == TEXT_LINES - 1 && lines.size() > TEXT_LINES) {
-                g.drawString(font, Component.translatable("jei.cultivar.harvest.more", lines.size() - used), 0, y, 0x404040, false);
+                g.text(font, Component.translatable("jei.cultivar.harvest.more", lines.size() - used), 0, y, 0x404040, false);
                 break;
             }
-            g.drawString(font, line, 0, y, 0x404040, false);
+            g.text(font, line, 0, y, 0x404040, false);
             y += 10;
             used++;
         }
-        g.drawString(font, Component.translatable("jei.cultivar.harvest.gain").withStyle(ChatFormatting.DARK_GRAY),
+        g.text(font, Component.translatable("jei.cultivar.harvest.gain").withStyle(ChatFormatting.DARK_GRAY),
                 0, TEXT_Y + TEXT_LINES * 10, 0x404040, false);
     }
 

@@ -3,14 +3,14 @@ package com.kragnoth.cultivar.content.tools;
 import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.field.FieldCropBlock;
 import com.kragnoth.cultivar.content.field.FieldCropBlockEntity;
+
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.item.context.UseOnContext;
 
 /** Takes a mature plant's clip products (e.g. the flower rather than its dye) instead of a normal harvest. */
 public class PruningShearsItem extends Item {
@@ -34,7 +34,7 @@ public class PruningShearsItem extends Item {
         if (clipped) {
             level.playSound(null, ctx.getClickedPos(), SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 1f, 1.2f);
             if (ctx.getPlayer() != null) {
-                ctx.getItemInHand().hurtAndBreak(1, ctx.getPlayer(), LivingEntity.getSlotForHand(ctx.getHand()));
+                ctx.getItemInHand().hurtAndBreak(1, ctx.getPlayer(), ctx.getHand().asEquipmentSlot());
             }
         }
         return clipped ? InteractionResult.CONSUME : InteractionResult.PASS;

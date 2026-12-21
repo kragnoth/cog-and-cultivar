@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.ledger;
 
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.component.TooltipDisplay;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.plant.Mutation;
 import com.kragnoth.cultivar.api.plant.Plant;
@@ -17,7 +19,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -157,19 +158,19 @@ public class LedgerItem extends Item {
                     Knowledge.exchange(sp, ctx.getItemInHand());
                 }
                 if (ctx.getPlayer() != null) {
-                    ctx.getPlayer().displayClientMessage(Component.translatable(added ? "item.cultivar.botanical_ledger.recorded"
-                            : "item.cultivar.botanical_ledger.known", CultivarSeedItem.plantName(genome)), true);
+                    ctx.getPlayer().sendOverlayMessage(Component.translatable(added ? "item.cultivar.botanical_ledger.recorded"
+                            : "item.cultivar.botanical_ledger.known", CultivarSeedItem.plantName(genome)));
                 }
                 if (added) {
                     level.playSound(null, ctx.getClickedPos(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1f, 1f);
                 }
             });
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer sp) {
             Knowledge.exchange(sp, stack);
@@ -177,20 +178,20 @@ public class LedgerItem extends Item {
             player.playSound(SoundEvents.BOOK_PAGE_TURN, 1f, 1f);
             openScreen.accept(stack);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     /** A carried Ledger keeps in step with its holder, once a second. */
     @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, net.minecraft.world.entity.@org.jspecify.annotations.Nullable EquipmentSlot slot) {
         if (entity instanceof ServerPlayer sp && (level.getGameTime() + entity.getId()) % 20 == 0) {
             Knowledge.exchange(sp, stack);
         }
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.cultivar.botanical_ledger.count", data(stack).researched().size())
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        tooltip.accept(Component.translatable("item.cultivar.botanical_ledger.count", data(stack).researched().size())
                 .withStyle(ChatFormatting.GRAY));
     }
 }

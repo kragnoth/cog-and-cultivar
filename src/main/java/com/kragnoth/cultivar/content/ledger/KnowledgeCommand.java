@@ -12,11 +12,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.commands.arguments.IdentifierArgument;
 
 /**
  * {@code /cultivar knowledge grant|revoke <players> all|<plant>} and {@code /cultivar knowledge list <player>}.
@@ -29,14 +30,14 @@ final class KnowledgeCommand {
     private KnowledgeCommand() {}
 
     static LiteralArgumentBuilder<CommandSourceStack> build() {
-        return Commands.literal("knowledge").requires(s -> s.hasPermission(2))
+        return Commands.literal("knowledge").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("grant").then(Commands.argument("players", EntityArgument.players())
                         .then(Commands.literal("all").executes(c -> change(c, true, all(c))))
-                        .then(Commands.argument("plant", ResourceLocationArgument.id()).suggests(KnowledgeCommand::suggest)
+                        .then(Commands.argument("plant", IdentifierArgument.id()).suggests(KnowledgeCommand::suggest)
                                 .executes(c -> change(c, true, List.of(plant(c)))))))
                 .then(Commands.literal("revoke").then(Commands.argument("players", EntityArgument.players())
                         .then(Commands.literal("all").executes(c -> change(c, false, null)))
-                        .then(Commands.argument("plant", ResourceLocationArgument.id()).suggests(KnowledgeCommand::suggest)
+                        .then(Commands.argument("plant", IdentifierArgument.id()).suggests(KnowledgeCommand::suggest)
                                 .executes(c -> change(c, false, List.of(plant(c)))))))
                 .then(Commands.literal("list").then(Commands.argument("player", EntityArgument.player())
                         .executes(KnowledgeCommand::list)));
@@ -57,21 +58,21 @@ final class KnowledgeCommand {
 
     private static int list(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer player = EntityArgument.getPlayer(c, "player");
-        var known = Knowledge.get(player).researched().stream().map(ResourceKey::location).sorted().toList();
-        int total = c.getSource().registryAccess().registryOrThrow(CultivarRegistries.PLANT).size();
-        Component names = Component.literal(String.join(", ", known.stream().map(ResourceLocation::toString).toList()));
+        var known = Knowledge.get(player).researched().stream().map(ResourceKey::identifier).sorted().toList();
+        int total = c.getSource().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).size();
+        Component names = Component.literal(String.join(", ", known.stream().map(Identifier::toString).toList()));
         c.getSource().sendSuccess(() -> Component.translatable("commands.cultivar.knowledge.list",
                 player.getDisplayName(), known.size(), total).append(" ").append(names), false);
         return known.size();
     }
 
     private static List<ResourceKey<Plant>> all(CommandContext<CommandSourceStack> c) {
-        return c.getSource().registryAccess().registryOrThrow(CultivarRegistries.PLANT).registryKeySet().stream().toList();
+        return c.getSource().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).registryKeySet().stream().toList();
     }
 
     private static ResourceKey<Plant> plant(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
-        ResourceLocation id = ResourceLocationArgument.getId(c, "plant");
-        if (!c.getSource().registryAccess().registryOrThrow(CultivarRegistries.PLANT).containsKey(id)) {
+        Identifier id = IdentifierArgument.getId(c, "plant");
+        if (!c.getSource().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).containsKey(id)) {
             throw UNKNOWN.create(id);
         }
         return ResourceKey.create(CultivarRegistries.PLANT, id);
@@ -80,6 +81,6 @@ final class KnowledgeCommand {
     private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggest(
             CommandContext<CommandSourceStack> c, com.mojang.brigadier.suggestion.SuggestionsBuilder b) {
         return SharedSuggestionProvider.suggestResource(
-                c.getSource().registryAccess().registryOrThrow(CultivarRegistries.PLANT).keySet(), b);
+                c.getSource().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).keySet(), b);
     }
 }

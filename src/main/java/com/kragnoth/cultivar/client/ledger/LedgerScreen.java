@@ -1,5 +1,6 @@
 package com.kragnoth.cultivar.client.ledger;
 
+import net.minecraft.client.renderer.RenderPipelines;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.condition.GrowthCondition;
 import com.kragnoth.cultivar.api.plant.Mutation;
@@ -13,7 +14,7 @@ import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.ledger.LedgerItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.screens.inventory.PageButton;
@@ -78,22 +79,22 @@ public class LedgerScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
         int left = (width - 192) / 2;
         int y = TEXT_Y;
         for (FormattedCharSequence line : pages.get(page)) {
-            g.drawString(font, line, left + TEXT_X, y, 0x2B2118, false);
+            g.text(font, line, left + TEXT_X, y, 0xFF2B2118, false);
             y += 9;
         }
         Component number = Component.literal((page + 1) + " / " + pages.size());
-        g.drawString(font, number, left + 192 - 44 - font.width(number), 16, 0x6B5A44, false);
+        g.text(font, number, left + 192 - 44 - font.width(number), 16, 0xFF6B5A44, false);
     }
 
     @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
-        g.blit(BookViewScreen.BOOK_LOCATION, (width - 192) / 2, 2, 0, 0, 192, 192);
+    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+        super.extractBackground(g, mouseX, mouseY, partialTick);
+        g.blit(RenderPipelines.GUI_TEXTURED, BookViewScreen.BOOK_LOCATION, (width - 192) / 2, 2, 0, 0, 192, 192, 256, 256);
     }
 
     @Override
@@ -110,29 +111,29 @@ public class LedgerScreen extends Screen {
             pages.add(List.of());
             return;
         }
-        Registry<Plant> plants = mc.level.registryAccess().registryOrThrow(CultivarRegistries.PLANT);
-        Registry<Mutation> mutations = mc.level.registryAccess().registryOrThrow(CultivarRegistries.MUTATION);
+        Registry<Plant> plants = mc.level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT);
+        Registry<Mutation> mutations = mc.level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION);
         List<ResourceKey<Plant>> known = data.researched().stream().filter(plants::containsKey)
-                .sorted(Comparator.comparing(k -> k.location().toString())).toList();
+                .sorted(Comparator.comparing(k -> k.identifier().toString())).toList();
 
         List<Component> index = new ArrayList<>();
         index.add(Component.translatable("ledger.cultivar.title").withStyle(ChatFormatting.BOLD));
         index.add(Component.translatable("ledger.cultivar.progress", known.size(), plants.size()));
         index.add(Component.empty());
-        known.forEach(k -> index.add(Component.literal("• ").append(CultivarSeedItem.plantName(k.location()))));
+        known.forEach(k -> index.add(Component.literal("• ").append(CultivarSeedItem.plantName(k.identifier()))));
         if (known.isEmpty()) {
             index.add(Component.translatable("ledger.cultivar.empty").withStyle(ChatFormatting.ITALIC));
         }
         paginate(index);
 
         for (ResourceKey<Plant> key : known) {
-            paginate(plantPage(key, plants.getOrThrow(key), mutations));
+            paginate(plantPage(key, plants.getValueOrThrow(key), mutations));
         }
     }
 
     private List<Component> plantPage(ResourceKey<Plant> key, Plant plant, Registry<Mutation> mutations) {
         List<Component> lines = new ArrayList<>();
-        lines.add(CultivarSeedItem.plantName(key.location()).copy().withStyle(ChatFormatting.BOLD));
+        lines.add(CultivarSeedItem.plantName(key.identifier()).copy().withStyle(ChatFormatting.BOLD));
         lines.add(Component.translatable("ledger.cultivar.growth", plant.stages(),
                 Math.round(plant.growthChance() * 100), String.format(Locale.ROOT, "%.1f", plant.growthBonus() * 100)));
         if (!plant.requirements().isEmpty()) {
@@ -175,7 +176,7 @@ public class LedgerScreen extends Screen {
     }
 
     private static Component name(net.minecraft.core.Holder<Plant> plant) {
-        return plant.unwrapKey().map(k -> CultivarSeedItem.plantName(k.location())).orElse(Component.literal("?"));
+        return plant.unwrapKey().map(k -> CultivarSeedItem.plantName(k.identifier())).orElse(Component.literal("?"));
     }
 
     /** Short text for a growth condition; shared with the JEI mutation category. */

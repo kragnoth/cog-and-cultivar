@@ -21,7 +21,7 @@ public final class PackToolsModule implements CultivarModule {
     @Override
     public void registerCommands(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(Commands.literal("export")
-                .requires(s -> s.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .executes(ctx -> export(ctx, 200))
                 .then(Commands.argument("samples", IntegerArgumentType.integer(1, 10_000))
                         .executes(ctx -> export(ctx, IntegerArgumentType.getInteger(ctx, "samples")))));

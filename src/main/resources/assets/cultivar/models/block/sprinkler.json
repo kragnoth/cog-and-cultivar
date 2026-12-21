@@ -1,9 +1,9 @@
 {
   "parent": "block/block",
   "textures": {
-    "body": "create:block/spout",
-    "nozzle": "create:block/spout_nozzle",
-    "particle": "create:block/spout"
+    "body": "slagworks:block/spout",
+    "nozzle": "slagworks:block/spout_nozzle",
+    "particle": "slagworks:block/spout"
   },
   "elements": [
     {

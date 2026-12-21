@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:influence/full_beehive_pollinates",
+  "environment": "cultivar:influence_hive",
+  "structure": "cultivar:empty",
+  "max_ticks": 100
+}

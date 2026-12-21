@@ -19,13 +19,13 @@ public final class ClocheModule implements CultivarModule {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Cultivar.MOD_ID);
 
     public static final DeferredItem<BellClocheItem> BELL_CLOCHE = ITEMS.registerItem("bell_cloche",
-            p -> new BellClocheItem(ClocheType.BELL, p), new Item.Properties().stacksTo(16));
+            p -> new BellClocheItem(ClocheType.BELL, p), () -> new Item.Properties().stacksTo(16));
     /** Smoked glass on blackened steel: the crop beneath reads light no brighter than {@code cloche.shadeMaxLight}. */
     public static final DeferredItem<BellClocheItem> SHADE_CLOCHE = ITEMS.registerItem("shade_cloche",
-            p -> new BellClocheItem(ClocheType.SHADE, p), new Item.Properties().stacksTo(16));
+            p -> new BellClocheItem(ClocheType.SHADE, p), () -> new Item.Properties().stacksTo(16));
     /** Amber glass round a lamp: the crop beneath reads light at least {@code cloche.lampMinLight}. Lights nothing else. */
     public static final DeferredItem<BellClocheItem> LAMP_CLOCHE = ITEMS.registerItem("lamp_cloche",
-            p -> new BellClocheItem(ClocheType.LAMP, p), new Item.Properties().stacksTo(16));
+            p -> new BellClocheItem(ClocheType.LAMP, p), () -> new Item.Properties().stacksTo(16));
 
     @Override
     public String id() {

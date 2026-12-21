@@ -2,21 +2,15 @@ package com.kragnoth.cultivar.gametest;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.content.packtools.CropExporter;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.nio.file.Files;
 
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class PackToolsTests {
     private PackToolsTests() {}
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void exportFindsVanillaCrops(GameTestHelper h) throws Exception {
         CropExporter.Result r = CropExporter.export(h.getLevel().getServer(), 20);
         JsonObject root = JsonParser.parseString(Files.readString(r.dir().resolve("crops.json"))).getAsJsonObject();

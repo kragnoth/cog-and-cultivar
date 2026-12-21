@@ -1,31 +1,35 @@
 package com.kragnoth.cultivar.client.devtest;
 
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.resources.model.geometry.QuadCollection;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.BlockStateModelSet;
+import com.kragnoth.cultivar.client.crop.CropBakedModel;
+import com.kragnoth.cultivar.client.BlockSprites;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.plant.Plant;
 import com.kragnoth.cultivar.api.plant.PlantRender;
 import com.kragnoth.cultivar.api.plant.Weed;
 import com.kragnoth.cultivar.content.core.CoreModule;
-import net.createmod.ponder.foundation.PonderIndex;
+import net.createmod.ponder.api.client.PonderIndex;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -42,7 +46,7 @@ final class ResourceAudit {
     final List<String> warnings = new ArrayList<>();
     final List<String> info = new ArrayList<>();
     private final Minecraft mc = Minecraft.getInstance();
-    private final BakedModel missingModel = mc.getModelManager().getMissingModel();
+    private final BlockStateModelSet blockModels = mc.getModelManager().getBlockStateModelSet();
     private final RandomSource rand = RandomSource.create(42L);
 
     private ResourceAudit() {}
@@ -65,7 +69,7 @@ final class ResourceAudit {
         return a;
     }
 
-    private static boolean ours(ResourceLocation id) {
+    private static boolean ours(Identifier id) {
         return id.getNamespace().equals(Cultivar.MOD_ID);
     }
 
@@ -74,18 +78,27 @@ final class ResourceAudit {
     private void blocks() {
         int states = 0;
         for (var e : BuiltInRegistries.BLOCK.entrySet()) {
-            if (!ours(e.getKey().location())) {
+            if (!ours(e.getKey().identifier())) {
                 continue;
             }
             Block block = e.getValue();
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 states++;
-                BakedModel model = mc.getBlockRenderer().getBlockModelShaper().getBlockModel(state);
-                if (model == missingModel) {
+                BlockStateModel model = blockModels.get(state);
+                if (model == blockModels.missingModel()) {
                     errors.add("Block state has no model: " + state);
                     continue;
                 }
-                checkSprites("block " + state, model, state);
+                List<BlockStateModelPart> parts = new ArrayList<>();
+                model.collectParts(rand, parts);
+                List<BakedQuad> quads = new ArrayList<>();
+                for (BlockStateModelPart part : parts) {
+                    quads.addAll(part.getQuads(null));
+                    for (Direction d : Direction.values()) {
+                        quads.addAll(part.getQuads(d));
+                    }
+                }
+                checkSprites("block " + state, quads, model.particleMaterial().sprite());
             }
         }
         info.add(states + " block states checked");
@@ -94,34 +107,30 @@ final class ResourceAudit {
     private void items() {
         int n = 0;
         for (var e : BuiltInRegistries.ITEM.entrySet()) {
-            if (!ours(e.getKey().location())) {
+            if (!ours(e.getKey().identifier())) {
                 continue;
             }
             n++;
             ItemStack stack = new ItemStack(e.getValue());
-            BakedModel model = mc.getItemRenderer().getModel(stack, null, null, 0);
-            if (model == missingModel) {
-                errors.add("Item has no model: " + e.getKey().location());
-            } else {
-                checkSprites("item " + e.getKey().location(), model, null);
+            var item = new ItemStackRenderState();
+            mc.getItemModelResolver().updateForTopItem(item, stack, ItemDisplayContext.GUI, mc.level, null, 0);
+            var icon = item.pickParticleMaterial(rand);
+            if (item.isEmpty() || icon == null || isMissing(icon.sprite())) { // a missing model shows the missing texture
+                errors.add("Item has no model or texture: " + e.getKey().identifier());
             }
         }
         info.add(n + " items checked");
     }
 
-    private void checkSprites(String what, BakedModel model, BlockState state) {
-        Set<ResourceLocation> missing = new LinkedHashSet<>();
-        List<BakedQuad> quads = new ArrayList<>(model.getQuads(state, null, rand, ModelData.EMPTY, null));
-        for (Direction d : Direction.values()) {
-            quads.addAll(model.getQuads(state, d, rand, ModelData.EMPTY, null));
-        }
+    private void checkSprites(String what, List<BakedQuad> quads, TextureAtlasSprite particle) {
+        Set<Identifier> missing = new LinkedHashSet<>();
         for (BakedQuad q : quads) {
-            if (isMissing(q.getSprite())) {
-                missing.add(q.getSprite().contents().name());
+            if (isMissing(q.materialInfo().sprite())) {
+                missing.add(q.materialInfo().sprite().contents().name());
             }
         }
-        if (isMissing(model.getParticleIcon(ModelData.EMPTY))) {
-            missing.add(ResourceLocation.withDefaultNamespace("particle"));
+        if (isMissing(particle)) {
+            missing.add(Identifier.withDefaultNamespace("particle"));
         }
         if (!missing.isEmpty()) {
             errors.add("Missing texture in " + what + (missing.contains(MissingTextureAtlasSprite.getLocation()) ? "" : " " + missing));
@@ -132,41 +141,41 @@ final class ResourceAudit {
         return sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation());
     }
 
-    private boolean spriteMissing(ResourceLocation texture) {
-        return isMissing(mc.getModelManager().getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(texture));
+    private boolean spriteMissing(Identifier texture) {
+        return isMissing(BlockSprites.get(texture));
     }
 
     private void plants() {
         if (mc.level == null) {
             return;
         }
-        var registry = mc.level.registryAccess().registryOrThrow(CultivarRegistries.PLANT);
+        var registry = mc.level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT);
         int n = 0;
         for (var e : registry.entrySet()) {
             n++;
-            ResourceLocation id = e.getKey().location();
+            Identifier id = e.getKey().identifier();
             Plant plant = e.getValue();
             if (plant.render().isEmpty()) {
                 errors.add("Plant " + id + " has no render: invisible on trellises and in fields");
                 continue;
             }
             PlantRender r = plant.render().get();
-            for (ResourceLocation t : r.textures()) {
+            for (Identifier t : r.textures()) {
                 if (spriteMissing(t)) {
                     errors.add("Plant " + id + ": missing texture " + t);
                 }
             }
-            for (ResourceLocation t : r.top()) {
+            for (Identifier t : r.top()) {
                 if (spriteMissing(t)) {
                     errors.add("Plant " + id + ": missing top texture " + t);
                 }
             }
-            for (ResourceLocation m : com.google.common.collect.Iterables.concat(r.models(), r.trellisModels())) {
-                BakedModel model = mc.getModelManager().getModel(ModelResourceLocation.standalone(m));
-                if (model == missingModel) {
+            for (Identifier m : com.google.common.collect.Iterables.concat(r.models(), r.trellisModels())) {
+                QuadCollection model = CropBakedModel.model(m);
+                if (model == null || model.getAll().isEmpty()) {
                     errors.add("Plant " + id + ": missing model " + m);
                 } else {
-                    checkSprites("plant model " + m, model, null);
+                    checkSprites("plant model " + m, model.getAll(), model.getAll().getFirst().materialInfo().sprite());
                 }
             }
         }
@@ -177,14 +186,14 @@ final class ResourceAudit {
         if (mc.level == null) {
             return;
         }
-        for (var e : mc.level.registryAccess().registryOrThrow(CultivarRegistries.WEED).entrySet()) {
+        for (var e : mc.level.registryAccess().lookupOrThrow(CultivarRegistries.WEED).entrySet()) {
             Weed w = e.getValue();
             if (w.textures().isEmpty()) {
-                errors.add("Blight " + e.getKey().location() + " has no textures: invisible");
+                errors.add("Blight " + e.getKey().identifier() + " has no textures: invisible");
             }
-            for (ResourceLocation t : w.textures()) {
+            for (Identifier t : w.textures()) {
                 if (spriteMissing(t)) {
-                    errors.add("Blight " + e.getKey().location() + ": missing texture " + t);
+                    errors.add("Blight " + e.getKey().identifier() + ": missing texture " + t);
                 }
             }
         }
@@ -193,7 +202,7 @@ final class ResourceAudit {
     private void overlays() {
         for (String kind : List.of("alkaline", "acidic", "rich", "lean", "wet", "dry")) {
             for (int d = 1; d <= 2; d++) {
-                ResourceLocation t = Cultivar.id("block/amendment/" + kind + "_" + d);
+                Identifier t = Cultivar.id("block/amendment/" + kind + "_" + d);
                 if (spriteMissing(t)) {
                     errors.add("Missing conditioner overlay " + t);
                 }
@@ -205,20 +214,20 @@ final class ResourceAudit {
 
     private void names() {
         for (var e : BuiltInRegistries.ITEM.entrySet()) {
-            if (!ours(e.getKey().location())) {
+            if (!ours(e.getKey().identifier())) {
                 continue;
             }
             String key = e.getValue().getDescriptionId();
             if (!I18n.exists(key)) {
-                errors.add("No name for item " + e.getKey().location() + " (" + key + ")");
+                errors.add("No name for item " + e.getKey().identifier() + " (" + key + ")");
             }
             if (!I18n.exists(key + ".tooltip.summary")) {
-                warnings.add("No Create tooltip summary for " + e.getKey().location());
+                warnings.add("No Create tooltip summary for " + e.getKey().identifier());
             }
         }
         for (var e : BuiltInRegistries.BLOCK.entrySet()) {
-            if (ours(e.getKey().location()) && !I18n.exists(e.getValue().getDescriptionId())) {
-                warnings.add("No name for block " + e.getKey().location() + " (shown by Jade)");
+            if (ours(e.getKey().identifier()) && !I18n.exists(e.getValue().getDescriptionId())) {
+                warnings.add("No name for block " + e.getKey().identifier() + " (shown by Jade)");
             }
         }
         CoreModule.STATS.getEntries().forEach(stat -> {
@@ -229,20 +238,20 @@ final class ResourceAudit {
         if (mc.level == null) {
             return;
         }
-        for (var e : mc.level.registryAccess().registryOrThrow(CultivarRegistries.PLANT).entrySet()) {
-            ResourceLocation id = e.getKey().location();
+        for (var e : mc.level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT).entrySet()) {
+            Identifier id = e.getKey().identifier();
             if (!I18n.exists("plant." + id.getNamespace() + "." + id.getPath())) {
                 warnings.add("Plant " + id + " has no lang name (falls back to \"" + id.getPath().replace('_', ' ') + "\")");
             }
         }
-        for (var e : mc.level.registryAccess().registryOrThrow(CultivarRegistries.WEED).entrySet()) {
-            ResourceLocation id = e.getKey().location();
+        for (var e : mc.level.registryAccess().lookupOrThrow(CultivarRegistries.WEED).entrySet()) {
+            Identifier id = e.getKey().identifier();
             if (!I18n.exists("weed." + id.getNamespace() + "." + id.getPath())) {
                 warnings.add("Blight " + id + " has no lang name");
             }
         }
-        for (var e : mc.level.registryAccess().registryOrThrow(CultivarRegistries.CROP_INFLUENCE).entrySet()) {
-            ResourceLocation id = e.getKey().location();
+        for (var e : mc.level.registryAccess().lookupOrThrow(CultivarRegistries.CROP_INFLUENCE).entrySet()) {
+            Identifier id = e.getKey().identifier();
             if (!I18n.exists("influence." + id.getNamespace() + "." + id.getPath())) {
                 warnings.add("Crop influence " + id + " has no lang name");
             }
@@ -256,7 +265,7 @@ final class ResourceAudit {
         var access = PonderIndex.getSceneAccess();
         int withScenes = 0, scenes = 0;
         for (var e : BuiltInRegistries.ITEM.entrySet()) {
-            ResourceLocation id = e.getKey().location();
+            Identifier id = e.getKey().identifier();
             if (!ours(id) || !access.doScenesExistForId(id)) {
                 continue;
             }
@@ -278,8 +287,8 @@ final class ResourceAudit {
         Set<Item> inTab = new LinkedHashSet<>();
         CoreModule.TAB.get().getDisplayItems().forEach(s -> inTab.add(s.getItem()));
         for (var e : BuiltInRegistries.ITEM.entrySet()) {
-            if (ours(e.getKey().location()) && !inTab.contains(e.getValue())) {
-                warnings.add("Not in the Cultivar creative tab: " + e.getKey().location());
+            if (ours(e.getKey().identifier()) && !inTab.contains(e.getValue())) {
+                warnings.add("Not in the Cultivar creative tab: " + e.getKey().identifier());
             }
         }
     }

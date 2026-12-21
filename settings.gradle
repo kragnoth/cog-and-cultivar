@@ -6,7 +6,18 @@ pluginManagement {
 }
 
 plugins {
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'cog-and-cultivar'
+
+// The Create side on 26.1.2 is Slagworks, compiled from its checkout (no jar to copy).
+def slagworks = file(providers.gradleProperty('slagworks_dir').getOrElse('../slagworks'))
+if (!new File(slagworks, 'build.gradle').exists()) {
+    throw new GradleException("Cog & Cultivar 26.1.2 needs a Slagworks checkout at ${slagworks} (set slagworks_dir in gradle.properties).")
+}
+includeBuild(slagworks) {
+    dependencySubstitution {
+        substitute module('com.kragnoth.slagworks:slagworks') using project(':')
+    }
+}

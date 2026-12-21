@@ -12,28 +12,27 @@ import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
 import com.kragnoth.cultivar.content.ledger.LedgerModule;
 import com.kragnoth.cultivar.content.tools.ToolsModule;
-import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import net.createmod.catnip.math.Pointing;
-import net.createmod.ponder.api.PonderPalette;
-import net.createmod.ponder.api.scene.SceneBuilder;
-import net.createmod.ponder.api.scene.SceneBuildingUtil;
+import net.createmod.catnip.api.math.Pointing;
+import net.createmod.ponder.api.client.PonderPalette;
+import net.createmod.ponder.api.client.scene.SceneBuilder;
+import net.createmod.ponder.api.client.scene.SceneBuildingUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Ponder storyboards. Text lives here and is mirrored into the lang file by tools/ponder/ponder_lang.py (Ponder reads
@@ -53,8 +52,8 @@ public final class CultivarScenes {
         if (level == null) {
             return Optional.empty();
         }
-        return level.registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolder(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.parse(id))).map(h -> h);
+        return level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .get(ResourceKey.create(CultivarRegistries.PLANT, Identifier.parse(id))).map(h -> h);
     }
 
     private static @Nullable Genome genome(String id, int stats) {
@@ -86,8 +85,8 @@ public final class CultivarScenes {
     private static void weed(SceneBuilder scene, BlockPos pos, @Nullable String id, int stage) {
         scene.world().modifyBlockEntity(pos, CropBlockEntity.class, be -> {
             var level = Minecraft.getInstance().level;
-            Holder<Weed> w = id == null || level == null ? null : level.registryAccess().registryOrThrow(CultivarRegistries.WEED)
-                    .getHolder(ResourceKey.create(CultivarRegistries.WEED, ResourceLocation.parse(id))).orElse(null);
+            Holder<Weed> w = id == null || level == null ? null : level.registryAccess().lookupOrThrow(CultivarRegistries.WEED)
+                    .get(ResourceKey.create(CultivarRegistries.WEED, Identifier.parse(id))).orElse(null);
             be.setWeed(w, stage);
         });
     }
@@ -334,8 +333,7 @@ public final class CultivarScenes {
 
     // ------------------------------------------------------------------------------------------------ assaying
 
-    public static void assaying(SceneBuilder builder, SceneBuildingUtil util) {
-        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+    public static void assaying(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("assaying", "Assaying seeds");
         scene.configureBasePlate(0, 0, 5);
         scene.showBasePlate();
@@ -347,8 +345,8 @@ public final class CultivarScenes {
         scene.world().showSection(drive, Direction.DOWN);
         scene.world().showSection(util.select().position(andesite), Direction.DOWN);
         scene.idle(10);
-        scene.world().setKineticSpeed(drive, 32);
-        scene.world().setKineticSpeed(util.select().position(andesite), -32);
+        KineticScenes.setKineticSpeed(scene, drive, 32);
+        KineticScenes.setKineticSpeed(scene, util.select().position(andesite), -32);
         scene.overlay().showText(90).text("The Assayer reads the genome of seeds and cuttings. Its cogwheel takes rotation from a neighboring cog, like a Mechanical Crafter.")
                 .pointAt(util.vector().blockSurface(cog, Direction.UP)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
@@ -356,8 +354,8 @@ public final class CultivarScenes {
         scene.world().showSection(util.select().position(brass), Direction.DOWN);
         scene.idle(5);
         scene.world().showSection(util.select().position(chromatic), Direction.DOWN);
-        scene.world().setKineticSpeed(util.select().position(brass), 32);
-        scene.world().setKineticSpeed(util.select().position(chromatic), -32);
+        KineticScenes.setKineticSpeed(scene, util.select().position(brass), 32);
+        KineticScenes.setKineticSpeed(scene, util.select().position(chromatic), -32);
         scene.overlay().showText(100).text("Touching Assayers mesh and join into one unit. Andesite, brass (glazed) and chromatic (glowing) tiers assay 1x, 2x and 4x as fast.")
                 .pointAt(util.vector().topOf(brass)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
@@ -372,10 +370,10 @@ public final class CultivarScenes {
         scene.overlay().showText(90).text("At 32 RPM an andesite Assayer takes 5 seconds per seed. Spin it faster to assay faster.")
                 .pointAt(util.vector().centerOf(andesite)).placeNearTarget().attachKeyFrame();
         scene.idle(40);
-        scene.world().setKineticSpeed(drive, 128);
-        scene.world().setKineticSpeed(util.select().position(andesite).add(util.select().position(chromatic)), -128);
-        scene.world().setKineticSpeed(util.select().position(brass), 128);
-        scene.effects().rotationSpeedIndicator(cog);
+        KineticScenes.setKineticSpeed(scene, drive, 128);
+        KineticScenes.setKineticSpeed(scene, util.select().position(andesite).add(util.select().position(chromatic)), -128);
+        KineticScenes.setKineticSpeed(scene, util.select().position(brass), 128);
+        scene.effects().indicateSuccess(cog);
         scene.idle(60);
 
         ItemStack assayed = new ItemStack(CropModule.SEED.get());
@@ -516,8 +514,8 @@ public final class CultivarScenes {
         var field = util.select().fromTo(0, 1, 0, 4, 1, 4);
         scene.world().showSection(field, Direction.DOWN);
         scene.idle(20);
-        scene.world().modifyBlocks(field, s -> s.hasProperty(net.minecraft.world.level.block.FarmBlock.MOISTURE)
-                ? s.setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7) : s, false);
+        scene.world().modifyBlocks(field, s -> s.hasProperty(net.minecraft.world.level.block.FarmlandBlock.MOISTURE)
+                ? s.setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7) : s, false);
         scene.overlay().showText(100).text("Bury it under the farmland: farmland within 4 blocks, on its level or the layer above, stays moist like it would beside water.")
                 .pointAt(util.vector().topOf(util.grid().at(4, 1, 2))).placeNearTarget().attachKeyFrame();
         scene.idle(110);
@@ -575,8 +573,8 @@ public final class CultivarScenes {
         BlockPos cog = util.grid().at(5, 1, 1);
         scene.world().showSection(util.select().position(cog), Direction.DOWN);
         scene.idle(10);
-        new CreateSceneBuilder(scene).world().setKineticSpeed(util.select().position(cog), 32);
-        new CreateSceneBuilder(scene).world().setKineticSpeed(beds, -32);
+        KineticScenes.setKineticSpeed(scene, util.select().position(cog), 32);
+        KineticScenes.setKineticSpeed(scene, beds, -32);
         scene.overlay().showText(90).text("Like a Mechanical Crafter it needs rotation: the beds' cogwheels mesh with each other and with a cogwheel beside the plot. Faster spins work faster.")
                 .pointAt(util.vector().topOf(cog)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
@@ -623,7 +621,7 @@ public final class CultivarScenes {
         scene.idle(100);
 
         scene.overlay().showControls(util.vector().topOf(corner), Pointing.DOWN, 40).rightClick()
-                .withItem(new ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
+                .withItem(new ItemStack(com.kragnoth.slagworks.AllItems.WRENCH.get()));
         scene.idle(10);
         scene.overlay().showText(100).text("Sneak-right-click with an empty hand to take outputs, then stock, then soil. Holding a wrench, click the box on a bed's side to pick the plot's mode: Harvest, Breed or Dismantle. Redstone pauses it.")
                 .pointAt(util.vector().topOf(corner)).placeNearTarget().attachKeyFrame();
@@ -649,8 +647,8 @@ public final class CultivarScenes {
         BlockPos cog = util.grid().at(4, 1, 1);
         scene.world().showSection(util.select().position(cog), Direction.DOWN);
         scene.idle(10);
-        new CreateSceneBuilder(scene).world().setKineticSpeed(util.select().position(cog), 32);
-        new CreateSceneBuilder(scene).world().setKineticSpeed(beds, -32);
+        KineticScenes.setKineticSpeed(scene, util.select().position(cog), 32);
+        KineticScenes.setKineticSpeed(scene, beds, -32);
         scene.overlay().showText(80).text("They need rotation too: a cogwheel beside the plot drives every bed, as their cogwheels mesh.")
                 .pointAt(util.vector().topOf(cog)).placeNearTarget().attachKeyFrame();
         scene.idle(90);
@@ -703,9 +701,8 @@ public final class CultivarScenes {
 
     /** One funnel pulls a seed out of the vault onto its depot. */
     private static void pull(SceneBuilder scene, BlockPos funnel, BlockPos depot, Direction out, ItemStack seed) {
-        var create = new CreateSceneBuilder(scene);
-        create.world().flapFunnel(funnel, true);
-        create.world().createItemOnBeltLike(depot, out.getOpposite(), seed);
+        KineticScenes.flapFunnel(scene, funnel, true);
+        KineticScenes.createItemOnBeltLike(scene, depot, out.getOpposite(), seed);
     }
 
     public static void seedVault(SceneBuilder scene, SceneBuildingUtil util) {

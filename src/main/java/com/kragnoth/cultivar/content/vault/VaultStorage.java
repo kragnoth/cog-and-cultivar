@@ -1,5 +1,8 @@
 package com.kragnoth.cultivar.content.vault;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.mojang.serialization.Codec;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Plant;
 import com.kragnoth.cultivar.content.bed.SeedQuality;
@@ -7,13 +10,11 @@ import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -196,7 +197,7 @@ public final class VaultStorage {
         counts.forEach((k, n) -> by.computeIfAbsent(k.species(), s -> new long[2])[k.assayed() ? 0 : 1] += n);
         List<SpeciesTotal> out = new ArrayList<>();
         by.forEach((s, n) -> out.add(new SpeciesTotal(s, n[0], n[1])));
-        out.sort(Comparator.comparingLong(SpeciesTotal::total).reversed().thenComparing(t -> t.species().location().toString()));
+        out.sort(Comparator.comparingLong(SpeciesTotal::total).reversed().thenComparing(t -> t.species().identifier().toString()));
         return out;
     }
 
@@ -259,35 +260,67 @@ public final class VaultStorage {
         onChange.run();
     }
 
-    public ListTag save(HolderLookup.Provider registries) {
-        ListTag list = new ListTag();
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        counts.forEach((k, n) -> Genome.CODEC.encodeStart(ops, k.genome()).result().ifPresent(g -> {
-            CompoundTag t = new CompoundTag();
-            t.put("Genome", g);
-            t.putBoolean("Assayed", k.assayed());
-            t.putLong("Count", n);
-            list.add(t);
-        }));
-        return list;
+    /** Applies automation's committed moves (counts to add or take) in one go. */
+    void apply(Map<Key, Long> moves) {
+        boolean any = false;
+        for (var e : moves.entrySet()) {
+            long have = count(e.getKey());
+            long now = Math.max(0, have + e.getValue());
+            if (now == have) {
+                continue;
+            }
+            any = true;
+            if (now == 0) {
+                counts.remove(e.getKey());
+            } else {
+                counts.put(e.getKey(), now);
+            }
+            if (now == 0 || have == 0) {
+                layoutVersion++;
+            }
+            total += now - have;
+        }
+        if (any) {
+            changed();
+        }
     }
 
-    public void load(ListTag list, HolderLookup.Provider registries) {
+    /** One entry as saved. A genome whose plant was removed by a datapack fails to decode and is dropped, like the Ledger. */
+    public record Saved(Genome genome, boolean assayed, long count) {
+        public static final Codec<Saved> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Genome.CODEC.fieldOf("Genome").forGetter(Saved::genome),
+                Codec.BOOL.optionalFieldOf("Assayed", false).forGetter(Saved::assayed),
+                Codec.LONG.fieldOf("Count").forGetter(Saved::count)
+        ).apply(i, Saved::new));
+    }
+
+    public void save(ValueOutput.TypedOutputList<Saved> out) {
+        counts.forEach((k, n) -> out.add(new Saved(k.genome(), k.assayed(), n)));
+    }
+
+    public void load(Iterable<Saved> saved) {
         counts.clear();
         total = 0;
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        for (Tag tag : list) {
-            CompoundTag t = (CompoundTag) tag;
-            // A genome whose plant was removed by a datapack fails to decode and is dropped, like the Ledger.
-            Genome.CODEC.parse(ops, t.get("Genome")).result().ifPresent(g -> {
-                long n = t.getLong("Count");
-                if (n > 0 && g.species().unwrapKey().isPresent()) {
-                    counts.merge(new Key(g, t.getBoolean("Assayed")), n, Long::sum);
-                    total += n;
-                }
-            });
+        for (Saved e : saved) {
+            if (e.count() > 0 && e.genome().species().unwrapKey().isPresent()) {
+                counts.merge(new Key(e.genome(), e.assayed()), e.count(), Long::sum);
+                total += e.count();
+            }
         }
         layoutVersion++;
         version++;
+    }
+
+    /** The contents as raw NBT, for {@link VaultStash}: decoded only when the vault is placed again. */
+    public List<Tag> saveRaw(HolderLookup.Provider registries) {
+        List<Tag> out = new ArrayList<>();
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        counts.forEach((k, n) -> Saved.CODEC.encodeStart(ops, new Saved(k.genome(), k.assayed(), n)).result().ifPresent(out::add));
+        return out;
+    }
+
+    public void loadRaw(List<Tag> raw, HolderLookup.Provider registries) {
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        load(raw.stream().flatMap(t -> Saved.CODEC.parse(ops, t).result().stream()).toList());
     }
 }

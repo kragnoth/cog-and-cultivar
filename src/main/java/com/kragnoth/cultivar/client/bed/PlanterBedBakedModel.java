@@ -1,20 +1,18 @@
 package com.kragnoth.cultivar.client.bed;
 
+import com.kragnoth.cultivar.client.ExtraQuads;
 import com.kragnoth.cultivar.content.bed.PlanterBedBlockEntity;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.BakedModelWrapper;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.client.model.data.ModelProperty;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.client.model.DelegateBlockStateModel;
+import net.neoforged.neoforge.client.model.quad.MutableQuad;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,48 +23,38 @@ import java.util.concurrent.ConcurrentHashMap;
  * Draws the bed's soil: the soil block's own top face (so the active resource pack supplies it), lowered 2px to sit
  * inside the casing rim. Baked into the chunk mesh; no block entity renderer.
  */
-public class PlanterBedBakedModel extends BakedModelWrapper<BakedModel> {
-    private static final ModelProperty<BlockState> SOIL = new ModelProperty<>();
+public class PlanterBedBakedModel extends DelegateBlockStateModel {
     private static final float DROP = 2f / 16f;
-    private static final int STRIDE = 8; // ints per vertex in DefaultVertexFormat.BLOCK; y is int #1
 
     private final Map<BlockState, List<BakedQuad>> cache = new ConcurrentHashMap<>();
 
-    public PlanterBedBakedModel(BakedModel original) {
+    public PlanterBedBakedModel(BlockStateModel original) {
         super(original);
     }
 
+    /** Reads the bed, so it gives no geometry key (the default) and is asked again for every block. */
     @Override
-    public @NotNull ModelData getModelData(@NotNull BlockAndTintGetter level, @NotNull BlockPos pos, @NotNull BlockState state, @NotNull ModelData modelData) {
+    public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> parts) {
+        super.collectParts(level, pos, state, random, parts);
         if (level.getBlockEntity(pos) instanceof PlanterBedBlockEntity bed && bed.soil() != null) {
-            return modelData.derive().with(SOIL, bed.soil()).build();
+            parts.add(new ExtraQuads(cache.computeIfAbsent(bed.soil(), PlanterBedBakedModel::soilTop), particleMaterial(level, pos, state)));
         }
-        return modelData;
     }
 
-    @Override
-    public @NotNull List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, @NotNull RandomSource rand,
-                                             @NotNull ModelData data, @Nullable RenderType renderType) {
-        List<BakedQuad> base = super.getQuads(state, side, rand, data, renderType);
-        BlockState soil = data.get(SOIL);
-        if (side != null || soil == null || (renderType != null && renderType != RenderType.solid())) {
-            return base;
-        }
-        List<BakedQuad> out = new ArrayList<>(base);
-        out.addAll(cache.computeIfAbsent(soil, this::soilTop));
-        return out;
-    }
-
-    private List<BakedQuad> soilTop(BlockState soil) {
-        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(soil);
+    @SuppressWarnings("deprecation") // the soil isn't in the world here
+    private static List<BakedQuad> soilTop(BlockState soil) {
+        List<BlockStateModelPart> parts = new ArrayList<>();
+        Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(soil).collectParts(RandomSource.create(42L), parts);
         List<BakedQuad> out = new ArrayList<>();
-        for (BakedQuad q : model.getQuads(soil, Direction.UP, RandomSource.create(42L), ModelData.EMPTY, null)) {
-            int[] v = q.getVertices().clone();
-            for (int i = 0; i < 4; i++) {
-                v[i * STRIDE + 1] = Float.floatToRawIntBits(Float.intBitsToFloat(v[i * STRIDE + 1]) - DROP);
+        for (BlockStateModelPart part : parts) {
+            for (BakedQuad q : part.getQuads(Direction.UP)) {
+                MutableQuad lowered = new MutableQuad().setFrom(q);
+                for (int i = 0; i < BakedQuad.VERTEX_COUNT; i++) {
+                    lowered.setY(i, q.position(i).y() - DROP);
+                }
+                out.add(lowered.toBakedQuad());
             }
-            out.add(new BakedQuad(v, q.getTintIndex(), Direction.UP, q.getSprite(), q.isShade(), q.hasAmbientOcclusion()));
         }
-        return out;
+        return List.copyOf(out);
     }
 }

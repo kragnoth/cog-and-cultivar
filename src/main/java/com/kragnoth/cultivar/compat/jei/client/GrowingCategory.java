@@ -14,11 +14,11 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.types.IRecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -51,7 +51,7 @@ final class GrowingCategory implements IRecipeCategory<GrowingCategory.Growing> 
         }
     }
 
-    static final RecipeType<Growing> TYPE = RecipeType.create(Cultivar.MOD_ID, "growing", Growing.class);
+    static final IRecipeType<Growing> TYPE = IRecipeType.create(net.minecraft.resources.Identifier.fromNamespaceAndPath(Cultivar.MOD_ID, "growing"), Growing.class);
     private static final int LINES_Y = 22;
 
     private final IDrawable icon;
@@ -61,7 +61,7 @@ final class GrowingCategory implements IRecipeCategory<GrowingCategory.Growing> 
     }
 
     @Override
-    public RecipeType<Growing> getRecipeType() {
+    public IRecipeType<Growing> getRecipeType() {
         return TYPE;
     }
 
@@ -88,29 +88,29 @@ final class GrowingCategory implements IRecipeCategory<GrowingCategory.Growing> 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, Growing g, IFocusGroup focuses) {
         builder.addSlot(RecipeIngredientRole.INPUT, 1, 1).setStandardSlotBackground().addItemStacks(g.seeds());
-        builder.addSlot(RecipeIngredientRole.CATALYST, 61, 1).setStandardSlotBackground().addItemStacks(g.asIs())
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 61, 1).setStandardSlotBackground().addItemStacks(g.asIs())
                 .addRichTooltipCallback((v, t) -> t.add(Component.translatable("jei.cultivar.growing.as_is").withStyle(ChatFormatting.GREEN)));
-        builder.addSlot(RecipeIngredientRole.CATALYST, 101, 1).setStandardSlotBackground().addItemStacks(g.shifted())
+        builder.addSlot(RecipeIngredientRole.CRAFTING_STATION, 101, 1).setStandardSlotBackground().addItemStacks(g.shifted())
                 .addRichTooltipCallback((v, t) -> t.add(Component.translatable("jei.cultivar.growing.shifted").withStyle(ChatFormatting.GOLD)));
     }
 
     @Override
-    public void draw(Growing g, IRecipeSlotsView slots, GuiGraphics gfx, double mouseX, double mouseY) {
+    public void draw(Growing g, IRecipeSlotsView slots, GuiGraphicsExtractor gfx, double mouseX, double mouseY) {
         var font = Minecraft.getInstance().font;
-        gfx.drawString(font, Component.translatable("jei.cultivar.growing.soil"), 24, 6, 0x404040, false);
-        gfx.drawString(font, "+", 87, 6, 0x404040, false);
+        gfx.text(font, Component.translatable("jei.cultivar.growing.soil"), 24, 6, 0x404040, false);
+        gfx.text(font, "+", 87, 6, 0x404040, false);
         int y = LINES_Y;
         List<com.kragnoth.cultivar.api.condition.GrowthCondition> reqs = g.plant().value().requirements();
         if (reqs.isEmpty()) {
-            gfx.drawString(font, Component.translatable("jei.cultivar.growing.anywhere"), 0, y, 0x404040, false);
+            gfx.text(font, Component.translatable("jei.cultivar.growing.anywhere"), 0, y, 0x404040, false);
             y += 10;
         }
         for (var c : reqs) {
-            gfx.drawString(font, LedgerScreen.describe(c), 0, y, 0x404040, false);
+            gfx.text(font, LedgerScreen.describe(c), 0, y, 0x404040, false);
             y += 10;
         }
         if (g.asIs().isEmpty() && g.shifted().isEmpty()) {
-            gfx.drawString(font, Component.translatable("jei.cultivar.growing.no_soil").withStyle(ChatFormatting.DARK_RED), 0, y, 0x404040, false);
+            gfx.text(font, Component.translatable("jei.cultivar.growing.no_soil").withStyle(ChatFormatting.DARK_RED), 0, y, 0x404040, false);
         }
     }
 }

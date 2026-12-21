@@ -3,7 +3,7 @@ package com.kragnoth.cultivar.content.assay;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.core.module.CultivarModule;
-import com.simibubi.create.api.stress.BlockStressValues;
+import com.kragnoth.slagworks.api.stress.BlockStressValues;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -41,12 +41,12 @@ public final class AssayModule implements CultivarModule {
     /** All tiers share one block entity type. */
     @SuppressWarnings("DataFlowIssue")
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AssayingEngineBlockEntity>> ENGINE_BE =
-            BLOCK_ENTITIES.register("assaying_engine", () -> BlockEntityType.Builder.of(AssayingEngineBlockEntity::new,
-                    ENGINE.get(), BRASS_ENGINE.get(), CHROMATIC_ENGINE.get()).build(null));
+            BLOCK_ENTITIES.register("assaying_engine", () -> new BlockEntityType<>(AssayingEngineBlockEntity::new,
+                    ENGINE.get(), BRASS_ENGINE.get(), CHROMATIC_ENGINE.get()));
 
     private static DeferredBlock<AssayingEngineBlock> tier(String id, AssayTier tier, MapColor colour) {
-        return BLOCKS.register(id, () -> new AssayingEngineBlock(BlockBehaviour.Properties.of().mapColor(colour)
-                .strength(2.0f).sound(SoundType.METAL).noOcclusion(), tier));
+        return BLOCKS.registerBlock(id, props -> new AssayingEngineBlock(props, tier), () -> BlockBehaviour.Properties.of().mapColor(colour)
+                .strength(2.0f).sound(SoundType.METAL).noOcclusion());
     }
 
     /** Every tier, lowest first. */
@@ -73,7 +73,7 @@ public final class AssayModule implements CultivarModule {
                 tiers().forEach(b -> BlockStressValues.IMPACTS.register(b.get(), AssayModule::stressImpact))));
         // One handler per unit: a pipe or funnel on any member feeds and empties them all.
         modBus.addListener((RegisterCapabilitiesEvent e) -> e.registerBlockEntity(
-                Capabilities.ItemHandler.BLOCK, ENGINE_BE.get(), (be, side) -> be.unitHandler()));
+                Capabilities.Item.BLOCK, ENGINE_BE.get(), (be, side) -> be.unitHandler()));
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CoreModule.TAB.getKey()) {
                 tiers().forEach(b -> e.accept(b.get()));

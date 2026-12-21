@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.tools;
 
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.core.BlockPos;
 import com.kragnoth.cultivar.api.CultivarRegistries;
@@ -23,7 +25,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -335,11 +336,11 @@ public class SeedSatchelItem extends Item {
                 BlockPos at = crop.getBlockPos();
                 boolean deployer = ctx.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer || ctx.getPlayer() == null;
                 ItemStack satchel = ctx.getItemInHand();
-                gatherSeeds(crop, level.random, drop -> Block.popResource(level, at, drop),
+                gatherSeeds(crop, level.getRandom(), drop -> Block.popResource(level, at, drop),
                         seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (crop.hasPlant() || level.getBlockState(ctx.getClickedPos()).getValue(TrellisBlock.CROSS)) {
             return InteractionResult.PASS;
@@ -370,11 +371,11 @@ public class SeedSatchelItem extends Item {
             if (!level.isClientSide()) {
                 BlockPos at = field.get().getBlockPos();
                 boolean deployer = ctx.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer || ctx.getPlayer() == null;
-                gatherSeeds(field.get().plant(), level.random, drop -> Block.popResource(level, at, drop),
+                gatherSeeds(field.get().plant(), level.getRandom(), drop -> Block.popResource(level, at, drop),
                         seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (ctx.getClickedFace() != net.minecraft.core.Direction.UP || contents(satchel).entries().isEmpty()) {
             return InteractionResult.PASS;
@@ -413,30 +414,30 @@ public class SeedSatchelItem extends Item {
             culled++;
         }
         if (ctx.getPlayer() != null) {
-            ctx.getPlayer().displayClientMessage(Component.translatable("item.cultivar.seed_satchel.culled", culled), true);
+            ctx.getPlayer().sendOverlayMessage(Component.translatable("item.cultivar.seed_satchel.culled", culled));
         }
         return culled > 0 ? InteractionResult.CONSUME : InteractionResult.PASS;
     }
 
     @Override
-    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack satchel = player.getItemInHand(hand);
         Dial dial = satchel.get(ToolsModule.SATCHEL_DIAL.get());
         if (!player.isShiftKeyDown() || dial == null) {
             if (level.isClientSide()) {
                 openScreen.accept(hand); // see what's inside, take or void seeds, toggle auto-collect
             }
-            return InteractionResultHolder.sidedSuccess(satchel, level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (!level.isClientSide()) {
             List<ResourceKey<Stat>> stats = CoreModule.STATS.getEntries().stream().map(h -> h.getKey()).toList();
             int next = (stats.indexOf(dial.stat()) + 1) % stats.size();
             satchel.set(ToolsModule.SATCHEL_DIAL.get(), new Dial(stats.get(next)));
-            player.displayClientMessage(Component.translatable("item.cultivar.seed_satchel.sorting",
-                    Component.translatable("stat.cultivar." + stats.get(next).location().getPath())), true);
+            player.sendOverlayMessage(Component.translatable("item.cultivar.seed_satchel.sorting",
+                    Component.translatable("stat.cultivar." + stats.get(next).identifier().getPath())));
             level.playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.6f);
         }
-        return InteractionResultHolder.sidedSuccess(satchel, level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     // ---------------------------------------------------------------- satchel screen
@@ -446,6 +447,13 @@ public class SeedSatchelItem extends Item {
 
     public static List<Entry> entries(ItemStack satchel) {
         return contents(satchel).entries();
+    }
+
+    /** A sound only this player hears (their click in the screen). */
+    private static void notify(net.minecraft.server.level.ServerPlayer player, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), SoundSource.PLAYERS,
+                player.getX(), player.getY(), player.getZ(), volume, pitch, player.getRandom().nextLong()));
     }
 
     /** Applies a screen action server-side, after checking the player really holds a satchel in that hand. */
@@ -462,7 +470,7 @@ public class SeedSatchelItem extends Item {
                 } else {
                     satchel.set(ToolsModule.SATCHEL_NO_COLLECT.get(), net.minecraft.util.Unit.INSTANCE);
                 }
-                player.playNotifySound(SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.4f);
+                notify(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.4f, 1.4f);
                 return;
             }
             case VOID_UNASSAYED -> list.removeIf(e -> !e.assayed());
@@ -477,8 +485,7 @@ public class SeedSatchelItem extends Item {
             }
         }
         satchel.set(ToolsModule.SATCHEL_CONTENTS.get(), new Contents(list));
-        player.playNotifySound(p.action() == SatchelActionPayload.Action.TAKE ? SoundEvents.BUNDLE_REMOVE_ONE : SoundEvents.COMPOSTER_FILL,
-                SoundSource.PLAYERS, 0.6f, 1f);
+        notify(player, p.action() == SatchelActionPayload.Action.TAKE ? SoundEvents.BUNDLE_REMOVE_ONE : SoundEvents.COMPOSTER_FILL, 0.6f, 1f);
     }
 
     // ---------------------------------------------------------------- display
@@ -499,18 +506,18 @@ public class SeedSatchelItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         Contents c = contents(stack);
         c.species().ifPresentOrElse(
-                g -> tooltip.add(CultivarSeedItem.plantName(g).copy().append(" " + c.total() + "/" + CAPACITY).withStyle(ChatFormatting.GRAY)),
-                () -> tooltip.add(Component.translatable("item.cultivar.seed_satchel.empty").withStyle(ChatFormatting.DARK_GRAY)));
+                g -> tooltip.accept(CultivarSeedItem.plantName(g).copy().append(" " + c.total() + "/" + CAPACITY).withStyle(ChatFormatting.GRAY)),
+                () -> tooltip.accept(Component.translatable("item.cultivar.seed_satchel.empty").withStyle(ChatFormatting.DARK_GRAY)));
         Dial dial = stack.get(ToolsModule.SATCHEL_DIAL.get());
         if (dial != null) {
-            tooltip.add(Component.translatable("item.cultivar.seed_satchel.sorting",
-                    Component.translatable("stat.cultivar." + dial.stat().location().getPath())).withStyle(ChatFormatting.GOLD));
+            tooltip.accept(Component.translatable("item.cultivar.seed_satchel.sorting",
+                    Component.translatable("stat.cultivar." + dial.stat().identifier().getPath())).withStyle(ChatFormatting.GOLD));
         }
         if (stack.has(ToolsModule.SATCHEL_NO_COLLECT.get())) {
-            tooltip.add(Component.translatable("item.cultivar.seed_satchel.no_collect").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.accept(Component.translatable("item.cultivar.seed_satchel.no_collect").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 }

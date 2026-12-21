@@ -13,7 +13,7 @@ import com.kragnoth.cultivar.api.soil.Soil;
 import com.kragnoth.cultivar.api.soil.SoilConditioner;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.registries.RegistryBuilder;
 
 /**
@@ -56,6 +56,6 @@ public final class CultivarRegistries {
     private CultivarRegistries() {}
 
     private static <T> ResourceKey<Registry<T>> key(String path) {
-        return ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(NAMESPACE, path));
+        return ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(NAMESPACE, path));
     }
 }

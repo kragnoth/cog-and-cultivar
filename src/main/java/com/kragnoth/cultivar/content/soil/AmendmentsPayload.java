@@ -17,7 +17,7 @@ import java.util.Map;
 public record AmendmentsPayload(ChunkPos chunk, Map<BlockPos, Amendment> amendments) implements CustomPacketPayload {
     public static final Type<AmendmentsPayload> TYPE = new Type<>(Cultivar.id("soil_amendments"));
     public static final StreamCodec<RegistryFriendlyByteBuf, AmendmentsPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_LONG.map(ChunkPos::new, ChunkPos::toLong), AmendmentsPayload::chunk,
+            ByteBufCodecs.VAR_LONG.map(ChunkPos::unpack, ChunkPos::pack), AmendmentsPayload::chunk,
             ByteBufCodecs.map(java.util.HashMap::new, BlockPos.STREAM_CODEC, Amendment.STREAM_CODEC, 65536), AmendmentsPayload::amendments,
             AmendmentsPayload::new);
 

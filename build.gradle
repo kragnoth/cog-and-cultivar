@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'idea'
-    id 'net.neoforged.moddev' version '2.0.141'
+    id 'net.neoforged.moddev' version '2.0.150'
 }
 
 // Auto version: <mod_version_base>.<commits since the base was last changed in gradle.properties>.
@@ -22,16 +22,14 @@ ext.mod_version = version
 group = mod_group_id
 
 base {
-    archivesName = mod_id
+    archivesName = "${mod_id}-${minecraft_version}"
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 repositories {
-    // Create, Ponder, Flywheel
+    // Catnip, Ponder, Flywheel
     maven { url = 'https://maven.createmod.net' }
-    // Registrate (transitive dependency of Create)
-    maven { url = 'https://maven.ithundxr.dev/snapshots' }
     // JEI
     maven { url = 'https://maven.blamejared.com' }
     // Modrinth maven (Jade)
@@ -39,17 +37,10 @@ repositories {
         url = 'https://api.modrinth.com/maven'
         content { includeGroup 'maven.modrinth' }
     }
-    // NeoForge config API port (transitive dependency of Ponder)
-    maven { url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
 }
 
 neoForge {
     version = project.neo_version
-
-    parchment {
-        mappingsVersion = project.parchment_mappings_version
-        minecraftVersion = project.parchment_minecraft_version
-    }
 
     runs {
         client {
@@ -66,7 +57,7 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
         data {
-            data()
+            clientData()
             programArguments.addAll '--mod', project.mod_id, '--all',
                     '--output', file('src/generated/resources/').getAbsolutePath(),
                     '--existing', file('src/main/resources/').getAbsolutePath()
@@ -87,13 +78,11 @@ neoForge {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
-    // Non-transitive: some Create POMs leak optional compat mods (JEI, FTB, JourneyMap...) as runtime deps.
-    // Create's real runtime dependencies are declared explicitly below.
-    implementation("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
-    implementation "com.tterrag.registrate:Registrate:${registrate_version}"
-    implementation "net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}"
-    runtimeOnly "dev.engine-room.vanillin:vanillin-neoforge-${minecraft_version}:${vanillin_version}"
-    compileOnly "dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}"
+    // Slagworks, substituted from the included build in settings.gradle: a runtime mod in the game. No Registrate.
+    implementation 'com.kragnoth.slagworks:slagworks'
+    implementation "net.createmod.catnip:catnip-neoforge:${catnip_version}"
+    implementation "net.createmod.ponder:ponder-neoforge:${ponder_version}"
+    implementation "dev.engine-room.flywheel:flywheel-neoforge:${flywheel_version}"
 
     // Optional integrations: compile against their APIs, present only in dev runs (never required by players)
     compileOnly "maven.modrinth:jade:${jade_version}"
@@ -101,17 +90,6 @@ dependencies {
     compileOnly "mezz.jei:jei-${minecraft_version}-common-api:${jei_version}"
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
-
-    // Farmer's Delight and its crop add-ons: optional. Their Cultivar data only loads when they're present
-    // (neoforge:conditions). They're in the dev runtime by default; -Pwith_delight=false tests the absent path.
-    compileOnly "maven.modrinth:farmers-delight:${farmers_delight_version}"
-    if (project.findProperty('with_delight') != 'false') {
-        runtimeOnly "maven.modrinth:farmers-delight:${farmers_delight_version}"
-        runtimeOnly "maven.modrinth:expanded-delight:${expanded_delight_version}"
-        runtimeOnly "maven.modrinth:rustic-delight:${rustic_delight_version}"
-        runtimeOnly "maven.modrinth:my-nethers-delight:${my_nethers_delight_version}"
-    }
-    runtimeOnly "dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}"
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
@@ -121,7 +99,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             neo_version            : neo_version,
             neo_version_range      : neo_version_range,
             loader_version_range   : loader_version_range,
-            create_version_range   : create_version_range,
+            slagworks_version_range: slagworks_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,

@@ -2,12 +2,11 @@
  "parent": "block/block",
  "render_type": "minecraft:translucent",
  "textures": {
-  "3": "create:block/crafter_thingies",
   "4": "cultivar:block/assayer/chromatic_side",
   "5": "cultivar:block/assayer/chromatic_casing",
   "7": "cultivar:block/assayer/chromatic_casing",
-  "8": "create:block/smooth_dark_log_top",
-  "9": "create:block/cogwheel",
+  "8": "slagworks:block/smooth_dark_log_top",
+  "9": "slagworks:block/cogwheel",
   "soil": "minecraft:block/farmland_moist",
   "particle": "cultivar:block/assayer/chromatic_casing",
   "hatch": "cultivar:block/assayer/chromatic_hatch"

@@ -1,22 +1,16 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.influence.InfluenceEffects;
 import com.kragnoth.cultivar.content.core.influence.HoneyLevelScaling;
 import com.kragnoth.cultivar.content.core.influence.InfluenceLookup;
 import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Beehive and cloche influence on a real server, using the shipped crop_influence data. */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class InfluenceTests {
     private InfluenceTests() {}
 
@@ -24,7 +18,7 @@ public final class InfluenceTests {
         h.assertTrue(Math.abs(actual - expected) < 1e-6, what + ": expected " + expected + ", got " + actual);
     }
 
-    @GameTest(template = "empty", batch = "influence_hive")
+    @CultivarTest(environment = "influence_hive")
     public static void fullBeehivePollinates(GameTestHelper h) {
         BlockPos crop = new BlockPos(0, 1, 0);
         h.setBlock(crop.below(), Blocks.FARMLAND);
@@ -40,7 +34,7 @@ public final class InfluenceTests {
         });
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void emptyHiveIsWeak(GameTestHelper h) {
         double scale = HoneyLevelScaling.INSTANCE.scale(h.getLevel(), BlockPos.ZERO, Blocks.BEEHIVE.defaultBlockState());
         near(h, scale, 1 / 6.0, "empty hive strength");
@@ -50,7 +44,7 @@ public final class InfluenceTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void clocheAboveCrop(GameTestHelper h) {
         BlockPos crop = new BlockPos(0, 1, 0);
         h.setBlock(crop, CropModule.TIMBER_TRELLIS.get().defaultBlockState().setValue(TrellisBlock.CLOCHE, true));

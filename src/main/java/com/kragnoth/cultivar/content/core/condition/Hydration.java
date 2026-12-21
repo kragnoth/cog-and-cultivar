@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.Block;
@@ -15,7 +15,7 @@ import net.minecraft.core.registries.Registries;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.environment.CultivarEnvironment;
 import com.kragnoth.cultivar.api.environment.HumidityModifier;
-import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
+import com.kragnoth.slagworks.content.processing.burner.BlazeBurnerBlock;
 
 /**
  * Effective soil humidity: the soil's datapack value,
@@ -54,7 +54,7 @@ public final class Hydration {
         }
         // Farmland already tracks nearby water in its MOISTURE (that's what makes it read wet), so water beside it
         // doesn't count again: moist farmland is its base humidity, dry farmland one step drier.
-        boolean farmland = host.hasProperty(FarmBlock.MOISTURE);
+        boolean farmland = host.hasProperty(FarmlandBlock.MOISTURE);
         boolean heated = isHeat(level.getBlockState(soilPos.below()));
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos side = soilPos.relative(d);
@@ -62,7 +62,7 @@ public final class Hydration {
             heated |= isHeat(level.getBlockState(side));
         }
         int shift = (wet ? 1 : 0) - (heated ? 1 : 0);
-        if (farmland && !wet && !heated && host.getValue(FarmBlock.MOISTURE) == 0) {
+        if (farmland && !wet && !heated && host.getValue(FarmlandBlock.MOISTURE) == 0) {
             shift = -1;
         }
         shift += added;

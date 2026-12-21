@@ -7,18 +7,10 @@
     "PBP"
   ],
   "key": {
-    "P": {
-      "tag": "minecraft:planks"
-    },
-    "L": {
-      "item": "minecraft:paper"
-    },
-    "C": {
-      "item": "minecraft:chest"
-    },
-    "B": {
-      "item": "create:brass_ingot"
-    }
+    "P": "#minecraft:planks",
+    "L": "minecraft:paper",
+    "C": "minecraft:chest",
+    "B": "slagworks:brass_ingot"
   },
   "result": {
     "id": "cultivar:seed_vault",

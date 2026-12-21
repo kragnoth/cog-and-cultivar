@@ -20,11 +20,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -36,9 +36,9 @@ import java.util.Map;
  * own textures, so it matches the pack and any Create resource pack. While it has water it adds random ticks and occasional bone-meal pulses to growables
  * around it and keeps farmland moist. See {@link SprinklerBlockEntity}.
  */
-public class SprinklerBlock extends BaseEntityBlock implements com.simibubi.create.content.equipment.wrench.IWrenchable {
+public class SprinklerBlock extends BaseEntityBlock implements com.kragnoth.slagworks.content.equipment.wrench.IWrenchable {
     public static final MapCodec<SprinklerBlock> CODEC = simpleCodec(SprinklerBlock::new);
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
 
     private static final Map<Direction, VoxelShape> SHAPES = new EnumMap<>(Direction.class);
@@ -115,26 +115,24 @@ public class SprinklerBlock extends BaseEntityBlock implements com.simibubi.crea
     /** Comparator: how full the water tank is. */
     /** A water bucket fills it, like a Planter Bed or an Olla. */
     @Override
-    protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level,
+    protected net.minecraft.world.InteractionResult useItemOn(net.minecraft.world.item.ItemStack stack, BlockState state, Level level,
                                                                   BlockPos pos, net.minecraft.world.entity.player.Player player,
                                                                   net.minecraft.world.InteractionHand hand,
                                                                   net.minecraft.world.phys.BlockHitResult hit) {
         if (!stack.is(net.minecraft.world.item.Items.WATER_BUCKET) || !(level.getBlockEntity(pos) instanceof SprinklerBlockEntity sprinkler)) {
-            return net.minecraft.world.ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return net.minecraft.world.InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        var water = new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, SprinklerBlockEntity.CAPACITY);
-        var simulate = net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.SIMULATE;
-        if (sprinkler.tank.fill(water, simulate) < SprinklerBlockEntity.CAPACITY) {
-            return net.minecraft.world.ItemInteractionResult.CONSUME_PARTIAL; // already has water in it
+        if (!sprinkler.tank.isEmpty()) {
+            return net.minecraft.world.InteractionResult.CONSUME; // already has water in it
         }
         if (!level.isClientSide()) {
-            sprinkler.tank.fill(water, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            sprinkler.tank.addWater(SprinklerBlockEntity.CAPACITY, false);
             if (!player.getAbilities().instabuild) {
                 player.setItemInHand(hand, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET));
             }
             level.playSound(null, pos, net.minecraft.sounds.SoundEvents.BUCKET_EMPTY, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f);
         }
-        return net.minecraft.world.ItemInteractionResult.sidedSuccess(level.isClientSide());
+        return net.minecraft.world.InteractionResult.SUCCESS;
     }
 
     @Override
@@ -143,7 +141,7 @@ public class SprinklerBlock extends BaseEntityBlock implements com.simibubi.crea
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, net.minecraft.core.Direction direction) {
         return level.getBlockEntity(pos) instanceof SprinklerBlockEntity be
                 ? (int) Math.ceil(be.tank.getFluidAmount() * 15.0 / SprinklerBlockEntity.CAPACITY) : 0;
     }

@@ -37,11 +37,11 @@ public final class LedgerModule implements CultivarModule {
             COMPONENTS.registerComponentType("ledger", b -> b.persistent(LedgerItem.Data.CODEC)
                     .networkSynchronized(LedgerItem.Data.STREAM_CODEC));
     public static final DeferredItem<LedgerItem> LEDGER = ITEMS.registerItem("botanical_ledger",
-            LedgerItem::new, new Item.Properties().stacksTo(1));
+            LedgerItem::new, () -> new Item.Properties().stacksTo(1));
     /** The player's knowledge; kept through death. */
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<LedgerItem.Data>> KNOWLEDGE =
             ATTACHMENTS.register("knowledge", () -> AttachmentType.builder(() -> LedgerItem.Data.EMPTY)
-                    .serialize(LedgerItem.Data.CODEC).copyOnDeath().build());
+                    .serialize(LedgerItem.Data.CODEC.fieldOf("data")).copyOnDeath().build());
 
     @Override
     public String id() {

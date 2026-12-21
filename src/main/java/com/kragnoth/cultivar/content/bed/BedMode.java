@@ -1,7 +1,7 @@
 package com.kragnoth.cultivar.content.bed;
 
-import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.INamedIconOptions;
-import com.simibubi.create.foundation.gui.AllIcons;
+import com.kragnoth.slagworks.foundation.blockEntity.behaviour.scrollValue.INamedIconOptions;
+import com.kragnoth.slagworks.foundation.gui.AllIcons;
 
 import java.util.Locale;
 

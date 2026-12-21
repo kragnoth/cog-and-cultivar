@@ -26,22 +26,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,9 +67,9 @@ final class Showcase {
     static int build(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         clear(source, false);
-        List<Holder.Reference<Plant>> plants = level.registryAccess().registryOrThrow(CultivarRegistries.PLANT).holders()
-                .sorted((a, b) -> a.key().location().toString().compareTo(b.key().location().toString())).toList();
-        List<Holder.Reference<Weed>> weeds = level.registryAccess().registryOrThrow(CultivarRegistries.WEED).holders().toList();
+        List<Holder.Reference<Plant>> plants = level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT).listElements()
+                .sorted((a, b) -> a.key().identifier().toString().compareTo(b.key().identifier().toString())).toList();
+        List<Holder.Reference<Weed>> weeds = level.registryAccess().lookupOrThrow(CultivarRegistries.WEED).listElements().toList();
         BlockPos o = BlockPos.containing(source.getPosition()).offset(3, 0, 0);
         int width = Math.max(2 * plants.size(), 40) + 4;
         int depth = 36;
@@ -77,12 +77,12 @@ final class Showcase {
         bounds = new AABB(o.getX() - 3, o.getY() - 3, o.getZ() - 2, o.getX() + width, o.getY() + HEIGHT, o.getZ() + depth);
 
         // Pause growth so the stages stay put; restored by /test cultivarclear.
-        var rule = level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING);
-        savedTickSpeed = rule.get();
-        rule.set(0, level.getServer());
+        var rules = level.getGameRules();
+        savedTickSpeed = rules.get(GameRules.RANDOM_TICK_SPEED);
+        rules.set(GameRules.RANDOM_TICK_SPEED, 0, level.getServer());
 
         prepareGround(level, o, width, depth);
-        Holder<Plant> wheat = plants.stream().filter(p -> p.key().location().equals(ResourceLocation.withDefaultNamespace("wheat")))
+        Holder<Plant> wheat = plants.stream().filter(p -> p.key().identifier().equals(Identifier.withDefaultNamespace("wheat")))
                 .findFirst().map(p -> (Holder<Plant>) p).orElse(plants.getFirst());
 
         // Row 1: field crops, every plant at every stage (stage = rows going back).
@@ -148,14 +148,14 @@ final class Showcase {
         BlockPos centre = o.offset(4, -1, z + 4);
         for (int dx = -4; dx <= 6; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
-                level.setBlock(centre.offset(dx, 0, dz), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 0), Block.UPDATE_ALL);
+                level.setBlock(centre.offset(dx, 0, dz), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 0), Block.UPDATE_ALL);
             }
         }
         level.setBlock(centre.below(), IrrigationModule.OLLA.get().defaultBlockState().setValue(OllaBlock.FILLED, true), Block.UPDATE_ALL);
         for (BlockPos p : BlockPos.betweenClosed(centre.offset(-4, 0, -4), centre.offset(6, 0, 4))) {
             BlockState s = level.getBlockState(p);
-            if (s.getBlock() instanceof FarmBlock) {
-                s.randomTick(level, p.immutable(), level.random);
+            if (s.getBlock() instanceof FarmlandBlock) {
+                s.randomTick(level, p.immutable(), level.getRandom());
             }
         }
         BlockPos frame = o.offset(14, 0, z);
@@ -185,7 +185,7 @@ final class Showcase {
     }
 
     private static void soil(ServerLevel level, BlockPos crop) {
-        level.setBlock(crop.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7), Block.UPDATE_ALL);
+        level.setBlock(crop.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7), Block.UPDATE_ALL);
     }
 
     private static void fieldCrop(ServerLevel level, BlockPos at, Holder<Plant> plant, int stage) {
@@ -197,7 +197,7 @@ final class Showcase {
     }
 
     private static void trellisCrop(ServerLevel level, BlockPos at, @Nullable Holder<Plant> plant, int stage,
-                                     @Nullable com.kragnoth.cultivar.content.cloche.BellClocheItem cloche) {
+                                     com.kragnoth.cultivar.content.cloche.@Nullable BellClocheItem cloche) {
         soil(level, at);
         int height = plant == null ? 1 : Math.max(1, plant.value().blocksAt(stage));
         for (int i = height - 1; i >= 0; i--) { // top first so each segment finds its base already there
@@ -226,7 +226,7 @@ final class Showcase {
     private static void kit(ServerLevel level, BlockPos at, List<Holder.Reference<Plant>> plants) {
         List<ItemStack> stacks = new ArrayList<>();
         BuiltInRegistries.ITEM.entrySet().stream()
-                .filter(e -> e.getKey().location().getNamespace().equals(com.kragnoth.cultivar.Cultivar.MOD_ID))
+                .filter(e -> e.getKey().identifier().getNamespace().equals(com.kragnoth.cultivar.Cultivar.MOD_ID))
                 .map(e -> new ItemStack(e.getValue()))
                 .filter(s -> !(s.getItem() instanceof CultivarSeedItem))
                 .forEach(stacks::add);
@@ -272,7 +272,7 @@ final class Showcase {
         }
         level.getEntitiesOfClass(ItemEntity.class, bounds.inflate(2)).forEach(ItemEntity::discard);
         if (savedTickSpeed >= 0) {
-            level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(savedTickSpeed, level.getServer());
+            level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, savedTickSpeed, level.getServer());
         }
         savedTickSpeed = -1;
         builtIn = null;

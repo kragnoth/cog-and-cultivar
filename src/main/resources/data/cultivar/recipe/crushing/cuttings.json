@@ -1,9 +1,7 @@
 {
-  "type": "create:crushing",
+  "type": "slagworks:crushing",
   "ingredients": [
-    {
-      "item": "cultivar:cutting"
-    }
+    "cultivar:cutting"
   ],
   "processing_time": 80,
   "results": [

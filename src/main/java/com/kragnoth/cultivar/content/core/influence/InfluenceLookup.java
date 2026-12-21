@@ -55,7 +55,7 @@ public final class InfluenceLookup {
         }
         List<InfluenceEffects> found = new ArrayList<>();
         List<Active> active = new ArrayList<>();
-        level.registryAccess().registryOrThrow(CultivarRegistries.CROP_INFLUENCE).holders().forEach(holder -> {
+        level.registryAccess().lookupOrThrow(CultivarRegistries.CROP_INFLUENCE).listElements().forEach(holder -> {
             double best = strongest(level, crop, holder.value());
             if (best > 0) {
                 found.add(holder.value().effects().scaled(best));

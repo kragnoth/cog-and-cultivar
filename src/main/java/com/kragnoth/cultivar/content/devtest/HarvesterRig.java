@@ -8,7 +8,7 @@ import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.plant.PlantCore;
 import com.kragnoth.cultivar.content.field.FieldCropBlockEntity;
 import com.kragnoth.cultivar.content.field.FieldCropModule;
-import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
+import com.kragnoth.slagworks.content.contraptions.glue.SuperGlueEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -16,20 +16,20 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,14 +61,14 @@ final class HarvesterRig {
     private HarvesterRig() {}
 
     private static BlockState create(String id) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", id)).defaultBlockState();
+        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("slagworks", id)).defaultBlockState();
     }
 
     static int build(CommandSourceStack source) {
         ServerLevel level = source.getLevel();
         clear(source, false);
-        List<Holder.Reference<Plant>> plants = level.registryAccess().registryOrThrow(CultivarRegistries.PLANT).holders()
-                .sorted((a, b) -> a.key().location().toString().compareTo(b.key().location().toString())).toList();
+        List<Holder.Reference<Plant>> plants = level.registryAccess().lookupOrThrow(CultivarRegistries.PLANT).listElements()
+                .sorted((a, b) -> a.key().identifier().toString().compareTo(b.key().identifier().toString())).toList();
         int stations = (plants.size() + 3) / 4;
         int rows = (stations + COLUMNS - 1) / COLUMNS;
         // First station centre 6 blocks east of the player; the grid runs east (x) and south (z).
@@ -77,10 +77,10 @@ final class HarvesterRig {
         bounds = new AABB(origin.getX() - 5, origin.getY() - 3, origin.getZ() - 5,
                 origin.getX() + COLUMNS * SPACING - 5, origin.getY() + 6, origin.getZ() + rows * SPACING - 5);
 
-        var rule = level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING);
-        if (rule.get() != 0) {
-            savedTickSpeed = rule.get();
-            rule.set(0, level.getServer());
+        var rules = level.getGameRules();
+        if (rules.get(GameRules.RANDOM_TICK_SPEED) != 0) {
+            savedTickSpeed = rules.get(GameRules.RANDOM_TICK_SPEED);
+            rules.set(GameRules.RANDOM_TICK_SPEED, 0, level.getServer());
         }
         for (BlockPos p : box()) {
             int dy = p.getY() - origin.getY();
@@ -113,7 +113,7 @@ final class HarvesterRig {
                 }
                 Holder<Plant> plant = four.get((dx >= 0 ? 0 : 2) + (dz >= 0 ? 0 : 1));
                 BlockPos at = c.offset(dx, 0, dz);
-                level.setBlock(at.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7), Block.UPDATE_ALL);
+                level.setBlock(at.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7), Block.UPDATE_ALL);
                 if (((dx + dz) & 1) == 0) {
                     field(level, at, plant);
                 } else {
@@ -142,7 +142,7 @@ final class HarvesterRig {
             String[] corner = {"SE ", "NE ", "SW ", "NW "};
             SignText text = sign.getFrontText();
             for (int q = 0; q < 4; q++) {
-                text = text.setMessage(q, Component.literal(corner[q] + four.get(q).unwrapKey().orElseThrow().location().getPath()));
+                text = text.setMessage(q, Component.literal(corner[q] + four.get(q).unwrapKey().orElseThrow().identifier().getPath()));
             }
             sign.setText(text, true);
             sign.setChanged();
@@ -204,7 +204,7 @@ final class HarvesterRig {
             }
         }
         if (savedTickSpeed >= 0) {
-            level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(savedTickSpeed, level.getServer());
+            level.getGameRules().set(GameRules.RANDOM_TICK_SPEED, savedTickSpeed, level.getServer());
         }
         savedTickSpeed = -1;
         crops.clear();

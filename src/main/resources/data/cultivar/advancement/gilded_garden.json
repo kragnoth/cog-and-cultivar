@@ -2,7 +2,7 @@
   "parent": "cultivar:iron_roots",
   "display": {
     "icon": {
-      "id": "create:crushed_raw_gold"
+      "id": "slagworks:crushed_raw_gold"
     },
     "title": {
       "translate": "advancement.cultivar.gilded_garden"

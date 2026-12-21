@@ -10,14 +10,14 @@ import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import com.simibubi.create.api.registry.CreateRegistries;
-import com.simibubi.create.content.logistics.item.filter.attribute.ItemAttribute;
-import com.simibubi.create.content.logistics.item.filter.attribute.ItemAttributeType;
+import com.kragnoth.slagworks.api.registry.CreateRegistries;
+import com.kragnoth.slagworks.content.logistics.item.filter.attribute.ItemAttribute;
+import com.kragnoth.slagworks.content.logistics.item.filter.attribute.ItemAttributeType;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -38,13 +38,13 @@ public final class CultivarAttributes {
     public static final DeferredHolder<ItemAttributeType, ItemAttributeType> SPECIES = TYPES.register("species", () -> new ItemAttributeType() {
         @Override
         public ItemAttribute createAttribute() {
-            return new Species(ResourceLocation.withDefaultNamespace("wheat"));
+            return new Species(Identifier.withDefaultNamespace("wheat"));
         }
 
         @Override
         public List<ItemAttribute> getAllAttributes(ItemStack stack, Level level) {
             Genome g = stack.get(CoreModule.GENOME.get());
-            return g == null ? List.of() : g.species().unwrapKey().<List<ItemAttribute>>map(k -> List.of(new Species(k.location()))).orElse(List.of());
+            return g == null ? List.of() : g.species().unwrapKey().<List<ItemAttribute>>map(k -> List.of(new Species(k.identifier()))).orElse(List.of());
         }
 
         @Override
@@ -112,15 +112,15 @@ public final class CultivarAttributes {
 
     private CultivarAttributes() {}
 
-    public record Species(ResourceLocation species) implements ItemAttribute {
-        static final MapCodec<Species> CODEC = ResourceLocation.CODEC.xmap(Species::new, Species::species).fieldOf("species");
+    public record Species(Identifier species) implements ItemAttribute {
+        static final MapCodec<Species> CODEC = Identifier.CODEC.xmap(Species::new, Species::species).fieldOf("species");
         static final StreamCodec<RegistryFriendlyByteBuf, Species> STREAM_CODEC =
-                ResourceLocation.STREAM_CODEC.map(Species::new, Species::species).cast();
+                Identifier.STREAM_CODEC.map(Species::new, Species::species).cast();
 
         @Override
         public boolean appliesTo(ItemStack stack, Level level) {
             Genome g = stack.get(CoreModule.GENOME.get());
-            return g != null && g.species().unwrapKey().map(k -> k.location().equals(species)).orElse(false);
+            return g != null && g.species().unwrapKey().map(k -> k.identifier().equals(species)).orElse(false);
         }
 
         @Override
@@ -139,13 +139,13 @@ public final class CultivarAttributes {
         }
     }
 
-    public record StatAtLeast(ResourceLocation stat, int value) implements ItemAttribute {
+    public record StatAtLeast(Identifier stat, int value) implements ItemAttribute {
         static final MapCodec<StatAtLeast> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-                ResourceLocation.CODEC.fieldOf("stat").forGetter(StatAtLeast::stat),
+                Identifier.CODEC.fieldOf("stat").forGetter(StatAtLeast::stat),
                 Codec.INT.fieldOf("value").forGetter(StatAtLeast::value)
         ).apply(i, StatAtLeast::new));
         static final StreamCodec<RegistryFriendlyByteBuf, StatAtLeast> STREAM_CODEC = StreamCodec.composite(
-                ResourceLocation.STREAM_CODEC, StatAtLeast::stat, ByteBufCodecs.VAR_INT, StatAtLeast::value, StatAtLeast::new);
+                Identifier.STREAM_CODEC, StatAtLeast::stat, ByteBufCodecs.VAR_INT, StatAtLeast::value, StatAtLeast::new);
 
         @Override
         public boolean appliesTo(ItemStack stack, Level level) {

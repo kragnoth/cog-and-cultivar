@@ -2,11 +2,11 @@
  "parent": "block/block",
  "render_type": "minecraft:cutout",
  "textures": {
-  "casing": "create:block/brass_casing",
-  "side": "create:block/crafter_side",
+  "casing": "slagworks:block/brass_casing",
+  "side": "cultivar:block/assayer/brass_side",
   "floor": "cultivar:block/trial_soil",
-  "bottom": "create:block/smooth_dark_log_top",
-  "particle": "create:block/brass_casing"
+  "bottom": "slagworks:block/smooth_dark_log_top",
+  "particle": "slagworks:block/brass_casing"
  },
  "elements": [
   {

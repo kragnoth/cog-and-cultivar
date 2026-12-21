@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.tools;
 
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.field.FieldCropBlock;
@@ -22,7 +24,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-import java.util.List;
 
 /** Lifts a living plant (genome + growth stage) from a trellis and sets it down on an empty one. */
 public class TransplantingSpadeItem extends Item {
@@ -58,18 +59,18 @@ public class TransplantingSpadeItem extends Item {
                 crop.uproot().ifPresent(u -> stack.set(ToolsModule.SPADE_PLANT.get(), new Held(u.genome(), u.stage(), u.assayed())));
                 level.playSound(null, ctx.getClickedPos(), SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (held != null && !crop.hasPlant()) {
             if (!level.isClientSide() && crop.plant(held.genome(), held.stage())) {
                 crop.setAssayed(held.assayed());
                 stack.remove(ToolsModule.SPADE_PLANT.get());
                 if (ctx.getPlayer() != null) {
-                    stack.hurtAndBreak(1, ctx.getPlayer(), net.minecraft.world.entity.LivingEntity.getSlotForHand(ctx.getHand()));
+                    stack.hurtAndBreak(1, ctx.getPlayer(), ctx.getHand().asEquipmentSlot());
                 }
                 level.playSound(null, ctx.getClickedPos(), SoundEvents.ROOTED_DIRT_PLACE, SoundSource.BLOCKS, 1f, 1f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
     }
@@ -88,26 +89,26 @@ public class TransplantingSpadeItem extends Item {
                 level.removeBlock(f.getBlockPos(), false);
                 level.playSound(null, f.getBlockPos(), SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
-            return InteractionResult.sidedSuccess(level.isClientSide());
+            return InteractionResult.SUCCESS;
         }
         if (held != null && ctx.getClickedFace() == net.minecraft.core.Direction.UP) {
             var result = FieldPlanting.plant(level, ctx.getClickedPos(), held.genome(), held.stage(), held.assayed(), ctx.getPlayer());
             if (result == FieldPlanting.Result.PLANTED && !level.isClientSide()) {
                 stack.remove(ToolsModule.SPADE_PLANT.get());
                 if (ctx.getPlayer() != null) {
-                    stack.hurtAndBreak(1, ctx.getPlayer(), net.minecraft.world.entity.LivingEntity.getSlotForHand(ctx.getHand()));
+                    stack.hurtAndBreak(1, ctx.getPlayer(), ctx.getHand().asEquipmentSlot());
                 }
             }
-            return result == FieldPlanting.Result.PASS ? InteractionResult.PASS : InteractionResult.sidedSuccess(level.isClientSide());
+            return result == FieldPlanting.Result.PASS ? InteractionResult.PASS : InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         Held held = stack.get(ToolsModule.SPADE_PLANT.get());
         if (held != null) {
-            tooltip.add(Component.translatable("item.cultivar.transplanting_spade.holding", CultivarSeedItem.plantName(held.genome()))
+            tooltip.accept(Component.translatable("item.cultivar.transplanting_spade.holding", CultivarSeedItem.plantName(held.genome()))
                     .withStyle(ChatFormatting.GREEN));
         }
     }

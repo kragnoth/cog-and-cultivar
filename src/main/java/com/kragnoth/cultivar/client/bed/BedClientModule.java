@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.client.bed;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.client.ClientModule;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -18,8 +17,7 @@ public final class BedClientModule implements ClientModule {
             e.registerBlockEntityRenderer(com.kragnoth.cultivar.content.bed.PlanterBedModule.BED_BE.get(), BedCogRenderer::new);
             e.registerBlockEntityRenderer(com.kragnoth.cultivar.content.trial.TrialModule.TRIAL_BED_BE.get(), BedCogRenderer::new);
         });
-        modBus.addListener((ModelEvent.ModifyBakingResult event) -> event.getModels().replaceAll((location, model) ->
-                location.id().equals(Cultivar.id("planter_bed")) && !"inventory".equals(location.variant())
-                        ? new PlanterBedBakedModel(model) : model));
+        modBus.addListener((ModelEvent.ModifyBakingResult event) -> event.getBakingResult().blockStateModels()
+                .replaceAll((state, model) -> state.is(com.kragnoth.cultivar.content.bed.PlanterBedModule.BED.get()) ? new PlanterBedBakedModel(model) : model));
     }
 }

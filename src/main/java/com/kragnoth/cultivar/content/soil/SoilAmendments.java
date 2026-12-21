@@ -23,7 +23,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -84,7 +84,7 @@ public final class SoilAmendments {
 
     /** Client copy lookup; safe from chunk-meshing threads. */
     public static Amendment client(ResourceKey<Level> dimension, BlockPos pos) {
-        Map<BlockPos, Amendment> map = CLIENT.get(new ChunkKey(dimension, ChunkPos.asLong(pos)));
+        Map<BlockPos, Amendment> map = CLIENT.get(new ChunkKey(dimension, ChunkPos.pack(pos)));
         return map == null ? Amendment.NONE : map.getOrDefault(pos, Amendment.NONE);
     }
 
@@ -109,8 +109,8 @@ public final class SoilAmendments {
         if (stack.isEmpty()) {
             return Optional.empty();
         }
-        return level.registryAccess().registryOrThrow(CultivarRegistries.SOIL_CONDITIONER).stream()
-                .filter(c -> c.items().contains(stack.getItemHolder())).findFirst();
+        return level.registryAccess().lookupOrThrow(CultivarRegistries.SOIL_CONDITIONER).stream()
+                .filter(c -> c.items().contains(stack.typeHolder())).findFirst();
     }
 
     public static int maxSteps() {
@@ -134,7 +134,7 @@ public final class SoilAmendments {
         Amendment next = current.plus(c.acidity(), c.nutrients(), c.humidity(), maxSteps());
         if (next.equals(current)) {
             if (player != null && !level.isClientSide()) {
-                player.displayClientMessage(Component.translatable("cultivar.amendment.saturated").withStyle(ChatFormatting.YELLOW), true);
+                player.sendOverlayMessage(Component.translatable("cultivar.amendment.saturated").withStyle(ChatFormatting.YELLOW));
             }
             return Result.SATURATED;
         }
@@ -143,10 +143,10 @@ public final class SoilAmendments {
             set(server, soilPos, next);
             stack.consume(1, player);
             server.playSound(null, soilPos, SoundEvents.COMPOSTER_FILL_SUCCESS, SoundSource.BLOCKS, 1f, 0.9f);
-            server.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, dust),
+            server.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(dust)),
                     soilPos.getX() + 0.5, soilPos.getY() + 1.05, soilPos.getZ() + 0.5, 14, 0.3, 0.05, 0.3, 0.05);
             if (player != null) {
-                player.displayClientMessage(describe(next), true);
+                player.sendOverlayMessage(describe(next));
             }
         }
         return Result.APPLIED;
@@ -168,7 +168,7 @@ public final class SoilAmendments {
         } else {
             chunk.setData(SoilModule.AMENDMENTS, Map.copyOf(map));
         }
-        chunk.setUnsaved(true);
+        chunk.markUnsaved();
         PacketDistributor.sendToPlayersTrackingChunk(level, chunk.getPos(), new AmendmentsPayload(chunk.getPos(), Map.copyOf(map)));
     }
 
@@ -182,7 +182,7 @@ public final class SoilAmendments {
 
     /** Replaces the client copy of one chunk and re-renders every soil whose amendment changed (and the block above). */
     static void receive(Level level, AmendmentsPayload payload) {
-        ChunkKey key = new ChunkKey(level.dimension(), payload.chunk().toLong());
+        ChunkKey key = new ChunkKey(level.dimension(), payload.chunk().pack());
         Map<BlockPos, Amendment> before = payload.amendments().isEmpty() ? CLIENT.remove(key)
                 : CLIENT.put(key, Map.copyOf(payload.amendments()));
         List<BlockPos> changed = new ArrayList<>(payload.amendments().keySet());
@@ -198,7 +198,7 @@ public final class SoilAmendments {
     }
 
     static void forgetClientChunk(Level level, ChunkPos chunk) {
-        CLIENT.remove(new ChunkKey(level.dimension(), chunk.toLong()));
+        CLIENT.remove(new ChunkKey(level.dimension(), chunk.pack()));
     }
 
     public static void clearClient() {

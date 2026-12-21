@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.plant.Plant;
 import com.kragnoth.cultivar.api.soil.SoilLevels;
@@ -13,20 +12,15 @@ import com.kragnoth.cultivar.content.soil.SoilAmendments;
 import com.kragnoth.cultivar.content.soil.SoilModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Soil conditioners: stepping, capping, cancelling, persistence through replanting, and clearing with the soil. */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class SoilConditionerTests {
     private SoilConditionerTests() {}
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void limeAndSulfurStepAndCap(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos soil = new BlockPos(0, 0, 0);
@@ -34,7 +28,7 @@ public final class SoilConditionerTests {
         h.setBlock(soil, Blocks.FARMLAND);
         h.setBlock(crop, CropModule.TIMBER_TRELLIS.get());
         BlockPos abs = h.absolutePos(soil);
-        CropBlockEntity be = (CropBlockEntity) h.getBlockEntity(crop);
+        CropBlockEntity be = h.getBlockEntity(crop, CropBlockEntity.class);
         SoilLevels.Acidity base = be.soil().orElseThrow().acidity();
         int max = SoilAmendments.maxSteps();
 
@@ -59,7 +53,7 @@ public final class SoilConditionerTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void amendmentOutlivesTrellisAndClearsWithSoil(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos soil = new BlockPos(0, 0, 0);
@@ -85,7 +79,7 @@ public final class SoilConditionerTests {
     }
 
     /** Humidity amendments (datapack conditioners can carry them) stack with water and cloches in Hydration. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void humidityAmendmentShiftsHydration(GameTestHelper h) {
         var level = h.getLevel();
         // Inside the test area, boxed in stone: water or heat from a neighbouring test must not sit beside it.
@@ -104,15 +98,15 @@ public final class SoilConditionerTests {
     }
 
     /** JEI's Growing page counts soils that the shipped conditioners can bring into range. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void conditionersWidenSoilMatch(GameTestHelper h) {
         var access = h.getLevel().registryAccess();
-        var reach = SoilMatch.Reach.of(access.registryOrThrow(CultivarRegistries.SOIL_CONDITIONER), 2);
+        var reach = SoilMatch.Reach.of(access.lookupOrThrow(CultivarRegistries.SOIL_CONDITIONER), 2);
         h.assertTrue(reach.acidUp() == 2 && reach.acidDown() == 2 && reach.nutUp() == 2 && reach.nutDown() == 0,
                 "lime, sulfur and compost give acidity ±2 and nutrients +2");
         // Any soil that fits a plant without conditioners still fits with them.
-        for (Holder<Plant> plant : access.registryOrThrow(CultivarRegistries.PLANT).holders().toList()) {
-            for (var soil : access.registryOrThrow(CultivarRegistries.SOIL)) {
+        for (Holder<Plant> plant : access.lookupOrThrow(CultivarRegistries.PLANT).listElements().toList()) {
+            for (var soil : access.lookupOrThrow(CultivarRegistries.SOIL)) {
                 if (SoilMatch.fit(plant.value().requirements(), soil, 1) != SoilMatch.Fit.NO) {
                     h.assertTrue(SoilMatch.fit(plant.value().requirements(), soil, 1, reach) != SoilMatch.Fit.NO,
                             "conditioners never remove a fit");

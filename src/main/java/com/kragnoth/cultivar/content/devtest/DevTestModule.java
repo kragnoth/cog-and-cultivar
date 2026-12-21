@@ -1,5 +1,6 @@
 package com.kragnoth.cultivar.content.devtest;
 
+import com.kragnoth.cultivar.gametest.GameTests;
 import com.kragnoth.cultivar.core.module.CultivarModule;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -40,30 +41,31 @@ public final class DevTestModule implements CultivarModule {
 
     @Override
     public void onConstruct(IEventBus modBus, ModContainer container) {
+        GameTests.register(modBus);
         NeoForge.EVENT_BUS.addListener(DevTestModule::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> LiveTestRunner.serverTick());
     }
 
     private static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("test")
-                .then(Commands.literal("cultivar").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("cultivar").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(ctx -> LiveTestRunner.run(ctx.getSource(), null))
                         // A literal wins over the filter argument, so "/test cultivar planterbeds" builds the setups.
                         .then(Commands.literal("planterbeds").executes(ctx -> MachineRigs.build(ctx.getSource())))
                         .then(Commands.argument("filter", StringArgumentType.word())
-                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(LiveTestRunner.tests(null).stream()
-                                        .map(t -> t.batchName().equals("defaultBatch") ? t.testName() : t.batchName()).distinct(), b))
+                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(LiveTestRunner.tests(ctx.getSource().registryAccess(), null).stream()
+                                        .map(t -> t.key().identifier().getPath().replaceFirst("/.*", "")).distinct(), b))
                                 .executes(ctx -> LiveTestRunner.run(ctx.getSource(), StringArgumentType.getString(ctx, "filter")))))
-                .then(Commands.literal("cultivarshowcase").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("cultivarshowcase").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(ctx -> Showcase.build(ctx.getSource())))
-                .then(Commands.literal("cultivarharvester").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("cultivarharvester").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(ctx -> HarvesterRig.build(ctx.getSource()))
                         .then(Commands.literal("regrow").executes(ctx -> HarvesterRig.regrow(ctx.getSource()))))
-                .then(Commands.literal("cultivarclear").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("cultivarclear").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(ctx -> LiveTestRunner.clear(ctx.getSource(), true) + Showcase.clear(ctx.getSource(), true)
                                 + HarvesterRig.clear(ctx.getSource(), true)
                                 + MachineRigs.clear(ctx.getSource(), true)))
-                .then(Commands.literal("cultivarchecklist").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("cultivarchecklist").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(DevTestModule::checklist)));
     }
 
@@ -79,7 +81,7 @@ public final class DevTestModule implements CultivarModule {
         line(s, "/give @s cultivar:trial_bed", "Ponder: hover a Cultivar item, hold W; scenes play without errors");
         line(s, "/time set midnight", "Shade/Lamp Cloche: Jade shows the light the crop reads; lamp glows at night");
         line(s, "/give @s cultivar:agricultural_lime 16", "Conditioner: use on soil or trellis; dusting appears, puffs, Jade 'Amended' line");
-        line(s, "/give @s create:goggles", "Goggles on a crop: stats only once assayed; soil, light and amendment lines");
+        line(s, "/give @s slagworks:goggles", "Goggles on a crop: stats only once assayed; soil, light and amendment lines");
         line(s, "/test cultivarharvester", "Harvester stations, every plant: produce lands in the arm barrels; regrow for another pass");
         line(s, "/test cultivar planterbeds", "Producer, breeder, trial and assayer setups, small + large, fed by chest/hopper, piped water; run on their own");
         return 1;
@@ -88,8 +90,8 @@ public final class DevTestModule implements CultivarModule {
     private static void line(CommandSourceStack s, String command, String what) {
         MutableComponent c = Component.literal(" ☐ ").withStyle(ChatFormatting.GRAY)
                 .append(Component.literal(what).withStyle(style -> style.withColor(ChatFormatting.WHITE)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command)))));
+                        .withClickEvent(new ClickEvent.SuggestCommand(command))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(command)))));
         s.sendSystemMessage(c);
     }
 }

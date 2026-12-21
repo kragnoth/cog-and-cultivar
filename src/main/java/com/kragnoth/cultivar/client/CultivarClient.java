@@ -3,7 +3,6 @@ package com.kragnoth.cultivar.client;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.client.config.CultivarClientConfig;
 import com.kragnoth.cultivar.client.crop.CropClientModule;
-import com.kragnoth.cultivar.client.dev.SceneShooter;
 import com.kragnoth.cultivar.client.ledger.LedgerClientModule;
 import com.kragnoth.cultivar.client.assay.AssayClientModule;
 import com.kragnoth.cultivar.client.tools.ToolsClientModule;
@@ -43,7 +42,6 @@ public final class CultivarClient {
     public CultivarClient(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, CultivarClientConfig.SPEC);
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
-        SceneShooter.registerIfEnabled();
 
         for (Supplier<ClientModule> factory : MODULES) {
             ClientModule module = factory.get();

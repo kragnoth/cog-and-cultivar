@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.vault;
 
+import java.util.function.Consumer;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.DoubleHighBlockItem;
@@ -8,7 +10,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
-import java.util.List;
 
 /** A Seed Vault item; one that was broken full keeps its seeds (see {@link VaultStash}), survives fire and never despawns. */
 public class SeedVaultItem extends DoubleHighBlockItem {
@@ -22,10 +23,10 @@ public class SeedVaultItem extends DoubleHighBlockItem {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         VaultStash.Contents c = stack.get(VaultModule.CONTENTS.get());
         if (c != null) {
-            tooltip.add(Component.translatable("cultivar.vault.summary", String.format("%,d", c.total()), c.species())
+            tooltip.accept(Component.translatable("cultivar.vault.summary", String.format("%,d", c.total()), c.species())
                     .withStyle(ChatFormatting.GOLD));
         }
     }

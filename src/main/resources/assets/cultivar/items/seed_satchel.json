@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:has_component",
+    "component": "cultivar:satchel_dial",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "cultivar:item/seed_satchel_dial"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "cultivar:item/seed_satchel"
+    }
+  }
+}

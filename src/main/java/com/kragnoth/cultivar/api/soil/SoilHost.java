@@ -3,7 +3,7 @@ package com.kragnoth.cultivar.api.soil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A block that holds a soil for the crop above it (the Planter Bed). Crops resolve their soil through this, so a

@@ -5,7 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.RegistryCodecs;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.advancements.critereon.StatePropertiesPredicate;
+import net.minecraft.advancements.criterion.StatePropertiesPredicate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -46,6 +46,6 @@ public record CropInfluence(HolderSet<Block> blocks,
 
     /** True if {@code state} is one of this entry's blocks and matches its optional property filter. */
     public boolean matches(BlockState state) {
-        return blocks.contains(state.getBlockHolder()) && properties.map(p -> p.matches(state)).orElse(true);
+        return blocks.contains(state.typeHolder()) && properties.map(p -> p.matches(state)).orElse(true);
     }
 }

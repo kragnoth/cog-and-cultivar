@@ -26,13 +26,13 @@ public final class CultivarDataGen {
         modBus.addListener(CultivarDataGen::onGatherData);
     }
 
-    private static void onGatherData(GatherDataEvent event) {
+    private static void onGatherData(GatherDataEvent.Client event) {
         DataBootstraps data = new DataBootstraps();
         for (CultivarModule module : Cultivar.modules()) {
             module.bootstrapData(data);
         }
         if (!data.isEmpty()) {
-            event.getGenerator().addProvider(event.includeServer(),
+            event.getGenerator().addProvider(true,
                     (DataProvider.Factory<DatapackBuiltinEntriesProvider>) output -> new DatapackBuiltinEntriesProvider(
                             output, event.getLookupProvider(), data.toBuilder(), NAMESPACES));
         }

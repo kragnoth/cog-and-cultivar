@@ -1,5 +1,13 @@
 package com.kragnoth.cultivar.client.crop;
 
+import org.jspecify.annotations.Nullable;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.util.RandomSource;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.color.item.ItemTintSource;
+import com.mojang.serialization.MapCodec;
 import com.kragnoth.cultivar.api.plant.Plant;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import java.util.Map;
@@ -7,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -16,9 +24,24 @@ import net.minecraft.world.item.ItemStack;
  * Follows the resource pack; cached until textures reload or the player joins a world.
  */
 public final class SeedColors {
-    private static final Map<ResourceLocation, Integer> CACHE = new ConcurrentHashMap<>();
+    private static final Map<Identifier, Integer> CACHE = new ConcurrentHashMap<>();
 
     private SeedColors() {}
+
+    /** Item definition tint {@code cultivar:seed} (assets/cultivar/items/seed.json). */
+    public record Tint() implements ItemTintSource {
+        public static final MapCodec<Tint> MAP_CODEC = MapCodec.unit(new Tint());
+
+        @Override
+        public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner) {
+            return of(stack);
+        }
+
+        @Override
+        public MapCodec<Tint> type() {
+            return MAP_CODEC;
+        }
+    }
 
     public static void clear() {
         CACHE.clear();
@@ -30,14 +53,14 @@ public final class SeedColors {
             return -1;
         }
         Holder<Plant> species = genome.species();
-        ResourceLocation id = species.unwrapKey().map(k -> k.location()).orElse(null);
+        Identifier id = species.unwrapKey().map(k -> k.identifier()).orElse(null);
         if (id == null) {
             return -1;
         }
         return CACHE.computeIfAbsent(id, k -> 0xFF000000 | compute(k, species.value()));
     }
 
-    private static int compute(ResourceLocation id, Plant plant) {
+    private static int compute(Identifier id, Plant plant) {
         if (plant.seedColor().isPresent()) {
             return plant.seedColor().get();
         }
@@ -54,16 +77,22 @@ public final class SeedColors {
     /** Saturation-weighted average of the item's sprite, lifted so dark products still tint visibly. */
     @SuppressWarnings("deprecation")
     private static int sample(ItemStack stack) {
-        TextureAtlasSprite sprite = Minecraft.getInstance().getItemRenderer().getModel(stack, null, null, 0).getParticleIcon();
+        var item = new ItemStackRenderState();
+        Minecraft.getInstance().getItemModelResolver().updateForTopItem(item, stack, ItemDisplayContext.GUI, null, null, 0);
+        var material = item.pickParticleMaterial(RandomSource.create(42L));
+        if (material == null) {
+            return -1;
+        }
+        TextureAtlasSprite sprite = material.sprite();
         var contents = sprite.contents();
         double r = 0, g = 0, b = 0, w = 0;
         for (int y = 0; y < contents.height(); y++) {
             for (int x = 0; x < contents.width(); x++) {
-                int abgr = sprite.getPixelRGBA(0, x, y);
-                if ((abgr >>> 24) < 128) {
+                int argb = sprite.getPixelRGBA(0, x, y);
+                if ((argb >>> 24) < 128) {
                     continue;
                 }
-                int pr = abgr & 0xFF, pg = (abgr >> 8) & 0xFF, pb = (abgr >> 16) & 0xFF;
+                int pr = (argb >> 16) & 0xFF, pg = (argb >> 8) & 0xFF, pb = argb & 0xFF;
                 int max = Math.max(pr, Math.max(pg, pb)), min = Math.min(pr, Math.min(pg, pb));
                 double weight = 0.15 + (max == 0 ? 0 : (max - min) / (double) max);
                 r += pr * weight;

@@ -9,7 +9,7 @@ import com.kragnoth.cultivar.api.soil.SoilLevels;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
 
 /**
  * Which soils a plant's soil requirements accept, without a world: the soil as-is, or shifted the ways
@@ -73,7 +73,7 @@ public final class SoilMatch {
     }
 
     public static boolean isFarmland(Soil soil) {
-        return soil.blocks().stream().anyMatch(b -> b.value().defaultBlockState().hasProperty(FarmBlock.MOISTURE));
+        return soil.blocks().stream().anyMatch(b -> b.value().defaultBlockState().hasProperty(FarmlandBlock.MOISTURE));
     }
 
     private static boolean accepts(List<GrowthCondition> needs, Soil soil, SoilLevels.Humidity humidity,

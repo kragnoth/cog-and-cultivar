@@ -15,7 +15,7 @@ public final class FertilizerLookup {
         if (stack.isEmpty()) {
             return Optional.empty();
         }
-        return level.registryAccess().registryOrThrow(CultivarRegistries.FERTILIZER).stream()
-                .filter(f -> f.items().contains(stack.getItemHolder())).findFirst();
+        return level.registryAccess().lookupOrThrow(CultivarRegistries.FERTILIZER).stream()
+                .filter(f -> f.items().contains(stack.typeHolder())).findFirst();
     }
 }

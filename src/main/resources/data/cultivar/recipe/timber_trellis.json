@@ -1,1 +1,17 @@
-{ "type": "minecraft:crafting_shaped", "category": "equipment", "pattern": ["S S", "SWS", "S S"], "key": { "S": { "item": "minecraft:stick" }, "W": { "item": "minecraft:string" } }, "result": { "id": "cultivar:timber_trellis", "count": 4 } }
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "S S",
+    "SWS",
+    "S S"
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "W": "minecraft:string"
+  },
+  "result": {
+    "id": "cultivar:timber_trellis",
+    "count": 4
+  }
+}

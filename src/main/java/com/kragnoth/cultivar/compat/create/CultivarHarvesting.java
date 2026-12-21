@@ -1,7 +1,7 @@
 package com.kragnoth.cultivar.compat.create;
 
 import com.kragnoth.cultivar.api.crop.PlantHolder;
-import com.simibubi.create.content.contraptions.behaviour.MovementContext;
+import com.kragnoth.slagworks.content.contraptions.behaviour.MovementContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 

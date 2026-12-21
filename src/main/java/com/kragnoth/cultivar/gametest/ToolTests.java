@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.AllelePair;
 import com.kragnoth.cultivar.api.genetics.Genome;
@@ -13,36 +12,31 @@ import com.kragnoth.cultivar.content.tools.SeedSatchelItem;
 import com.kragnoth.cultivar.content.tools.ToolsModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.Map;
 
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class ToolTests {
     private ToolTests() {}
 
     private static Holder<Plant> wheat(GameTestHelper h) {
-        return h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace("wheat")));
+        return h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .getOrThrow(ResourceKey.create(CultivarRegistries.PLANT, Identifier.withDefaultNamespace("wheat")));
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void transplantKeepsStage(GameTestHelper h) {
         BlockPos a = new BlockPos(0, 1, 0), b = new BlockPos(2, 1, 0);
         h.setBlock(a.below(), Blocks.FARMLAND);
         h.setBlock(b.below(), Blocks.FARMLAND);
         h.setBlock(a, CropModule.TIMBER_TRELLIS.get());
         h.setBlock(b, CropModule.TIMBER_TRELLIS.get());
-        CropBlockEntity from = (CropBlockEntity) h.getBlockEntity(a);
-        CropBlockEntity to = (CropBlockEntity) h.getBlockEntity(b);
+        CropBlockEntity from = h.getBlockEntity(a, CropBlockEntity.class);
+        CropBlockEntity to = h.getBlockEntity(b, CropBlockEntity.class);
         from.plant(Genome.base(wheat(h)), 5);
         var lifted = from.uproot().orElseThrow();
         h.assertTrue(!from.hasPlant(), "source trellis is empty after uprooting");
@@ -50,7 +44,7 @@ public final class ToolTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void satchelDialPicksBest(GameTestHelper h) {
         Holder<Plant> wheat = wheat(h);
         Genome weak = new Genome(wheat, Map.of(CoreModule.GROWTH.getKey(), AllelePair.of(2, 2)));
@@ -73,15 +67,15 @@ public final class ToolTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void shearsTakeClonesAndStrengthTenIsHardy(GameTestHelper h) {
-        var plants = h.getLevel().registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT);
-        var wheat = plants.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
-                net.minecraft.resources.ResourceLocation.withDefaultNamespace("wheat")));
+        var plants = h.getLevel().registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT);
+        var wheat = plants.getOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
+                net.minecraft.resources.Identifier.withDefaultNamespace("wheat")));
         BlockPos pos = new BlockPos(1, 2, 1);
         h.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.FARMLAND);
         h.setBlock(pos, com.kragnoth.cultivar.content.crop.CropModule.TIMBER_TRELLIS.get());
-        var crop = (com.kragnoth.cultivar.content.crop.CropBlockEntity) h.getBlockEntity(pos);
+        var crop = h.getBlockEntity(pos, com.kragnoth.cultivar.content.crop.CropBlockEntity.class);
         Genome genome = Genome.base(wheat);
         crop.plant(genome, 3);
         java.util.List<ItemStack> drops = new java.util.ArrayList<>();
@@ -110,15 +104,15 @@ public final class ToolTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void satchelHarvestsSeedsByVigour(GameTestHelper h) {
-        var wheat = h.getLevel().registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
-                .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
-                        net.minecraft.resources.ResourceLocation.withDefaultNamespace("wheat")));
+        var wheat = h.getLevel().registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
+                .getOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
+                        net.minecraft.resources.Identifier.withDefaultNamespace("wheat")));
         BlockPos pos = new BlockPos(1, 2, 1);
         h.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.FARMLAND);
         h.setBlock(pos, com.kragnoth.cultivar.content.crop.CropModule.TIMBER_TRELLIS.get());
-        var crop = (com.kragnoth.cultivar.content.crop.CropBlockEntity) h.getBlockEntity(pos);
+        var crop = h.getBlockEntity(pos, com.kragnoth.cultivar.content.crop.CropBlockEntity.class);
         var stats = new java.util.HashMap<>(Genome.base(wheat).stats());
         stats.put(CoreModule.VIGOUR.getKey(), new com.kragnoth.cultivar.api.genetics.AllelePair(10, 10));
         Genome strong = new Genome(wheat, stats);
@@ -145,11 +139,11 @@ public final class ToolTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void satchelScreenActions(GameTestHelper h) {
-        var wheat = h.getLevel().registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
-                .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
-                        net.minecraft.resources.ResourceLocation.withDefaultNamespace("wheat")));
+        var wheat = h.getLevel().registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
+                .getOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
+                        net.minecraft.resources.Identifier.withDefaultNamespace("wheat")));
         var stats = new java.util.HashMap<>(Genome.base(wheat).stats());
         stats.put(CoreModule.GAIN.getKey(), new com.kragnoth.cultivar.api.genetics.AllelePair(4, 4));
         Genome good = new Genome(wheat, stats);
@@ -168,7 +162,7 @@ public final class ToolTests {
                 com.kragnoth.cultivar.content.tools.SatchelActionPayload.Action.TAKE));
         ItemStack held = player.getItemInHand(main);
         int taken = 0;
-        for (ItemStack st : player.getInventory().items) {
+        for (ItemStack st : player.getInventory().getNonEquipmentItems()) {
             if (st.is(com.kragnoth.cultivar.content.crop.CropModule.SEED.get())) taken += st.getCount();
         }
         h.assertTrue(taken == 3, "Take moves that row's seeds into the inventory, got " + taken);
@@ -189,15 +183,15 @@ public final class ToolTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void cropStatsNeedAnAssayedSeed(GameTestHelper h) {
-        var wheat = h.getLevel().registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
-                .getHolderOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
-                        net.minecraft.resources.ResourceLocation.withDefaultNamespace("wheat")));
+        var wheat = h.getLevel().registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
+                .getOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
+                        net.minecraft.resources.Identifier.withDefaultNamespace("wheat")));
         BlockPos pos = new BlockPos(1, 2, 1);
         h.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.FARMLAND);
         h.setBlock(pos, com.kragnoth.cultivar.content.crop.CropModule.TIMBER_TRELLIS.get());
-        var crop = (com.kragnoth.cultivar.content.crop.CropBlockEntity) h.getBlockEntity(pos);
+        var crop = h.getBlockEntity(pos, com.kragnoth.cultivar.content.crop.CropBlockEntity.class);
         ItemStack plain = com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(Genome.base(wheat));
         ItemStack read = com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(Genome.base(wheat), true);
         String statName = net.minecraft.network.chat.Component.translatable("stat.cultivar.gain").getString();

@@ -5,11 +5,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 import java.util.Set;
-import net.minecraft.advancements.critereon.ContextAwarePredicate;
-import net.minecraft.advancements.critereon.EntityPredicate;
-import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
+import net.minecraft.advancements.criterion.ContextAwarePredicate;
+import net.minecraft.advancements.criterion.EntityPredicate;
+import net.minecraft.advancements.criterion.SimpleCriterionTrigger;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -28,11 +28,11 @@ public final class LearnedPlantTrigger extends SimpleCriterionTrigger<LearnedPla
         trigger(player, i -> i.matches(learned, anyBred, complete));
     }
 
-    public record Instance(Optional<ContextAwarePredicate> player, Optional<ResourceLocation> plant, boolean bred,
+    public record Instance(Optional<ContextAwarePredicate> player, Optional<Identifier> plant, boolean bred,
                            boolean complete) implements SimpleCriterionTrigger.SimpleInstance {
         public static final Codec<Instance> CODEC = RecordCodecBuilder.create(i -> i.group(
                 EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(Instance::player),
-                ResourceLocation.CODEC.optionalFieldOf("plant").forGetter(Instance::plant),
+                Identifier.CODEC.optionalFieldOf("plant").forGetter(Instance::plant),
                 Codec.BOOL.optionalFieldOf("bred", false).forGetter(Instance::bred),
                 Codec.BOOL.optionalFieldOf("complete", false).forGetter(Instance::complete)
         ).apply(i, Instance::new));
@@ -41,7 +41,7 @@ public final class LearnedPlantTrigger extends SimpleCriterionTrigger<LearnedPla
             if (learned.isEmpty() && !complete) {
                 return false;
             }
-            return plant.map(id -> learned.stream().anyMatch(k -> k.location().equals(id))).orElse(true)
+            return plant.map(id -> learned.stream().anyMatch(k -> k.identifier().equals(id))).orElse(true)
                     && (!bred || anyBred) && (!complete || isComplete);
         }
     }

@@ -2,14 +2,13 @@
  "parent": "block/block",
  "render_type": "minecraft:translucent",
  "textures": {
-  "3": "create:block/crafter_thingies",
-  "4": "create:block/crafter_side",
-  "5": "create:block/brass_casing",
-  "7": "create:block/brass_casing",
-  "8": "create:block/smooth_dark_log_top",
-  "9": "create:block/cogwheel",
+  "4": "cultivar:block/assayer/brass_side",
+  "5": "slagworks:block/brass_casing",
+  "7": "slagworks:block/brass_casing",
+  "8": "slagworks:block/smooth_dark_log_top",
+  "9": "slagworks:block/cogwheel",
   "soil": "minecraft:block/farmland_moist",
-  "particle": "create:block/brass_casing",
+  "particle": "slagworks:block/brass_casing",
   "hatch": "cultivar:block/assayer/brass_hatch"
  },
  "elements": [

@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.genetics.AllelePair;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.influence.InfluenceEffects;
@@ -14,11 +13,8 @@ import com.kragnoth.cultivar.content.core.genetics.Genetics;
 import com.kragnoth.cultivar.content.core.growth.GrowthMath;
 import com.kragnoth.cultivar.content.core.influence.InfluenceMath;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.RandomSource;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.Map;
@@ -28,8 +24,6 @@ import java.util.Optional;
  * Engine maths, checked against the numbers promised in docs/design-spec.md.
  * Seeded randoms keep the statistical tests deterministic.
  */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class EngineTests {
     private static final InfluenceEffects NONE = InfluenceEffects.NONE;
     /** Full-strength beehive from spec §3.15. */
@@ -53,7 +47,7 @@ public final class EngineTests {
                 CoreModule.GROWTH.getKey(), AllelePair.of(5, 5)));
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void harvestRollsFollowGain(GameTestHelper h) {
         int[] expected = {0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4};
         for (int gain = 1; gain <= 10; gain++) {
@@ -62,7 +56,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void weedChanceAndBeeSuppression(GameTestHelper h) {
         near(h, GrowthMath.weedChance(true, 1, 10, NONE), 0.5, 1e-9, "strength 1");
         near(h, GrowthMath.weedChance(true, 10, 10, NONE), 0.0, 1e-9, "strength 10");
@@ -71,7 +65,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void growthChanceFormula(GameTestHelper h) {
         Plant wheat = plant(0.75, 0.025);
         near(h, GrowthMath.growthChance(wheat, 1, 1.0, 1.0, NONE), 0.775, 1e-9, "growth 1");
@@ -80,7 +74,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void influenceCapsPreventStacking(GameTestHelper h) {
         InfluenceMath.Caps caps = new InfluenceMath.Caps(4.0, 1.5, 0.5, 3, 3);
         InfluenceEffects two = InfluenceMath.combine(List.of(BEES, BEES), caps);
@@ -92,7 +86,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void toleranceWidensWithStrength(GameTestHelper h) {
         int wet = SoilLevels.Humidity.WET.ordinal();
         int damp = SoilLevels.Humidity.DAMP.ordinal();
@@ -107,7 +101,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void statDriftMatchesSpec(GameTestHelper h) {
         RandomSource r = RandomSource.create(1234L);
         var growth = CoreModule.GROWTH.getKey();
@@ -135,7 +129,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void mutationRollAndBeeBoost(GameTestHelper h) {
         Holder<Plant> a = Holder.direct(plant(0.75, 0.025));
         Holder<Plant> b = Holder.direct(plant(0.75, 0.025));
@@ -158,7 +152,7 @@ public final class EngineTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void pollinationRaisesParentSelection(GameTestHelper h) {
         Holder<Plant> sp = Holder.direct(plant(0.75, 0.025));
         Genome parent = genome(sp, 3);

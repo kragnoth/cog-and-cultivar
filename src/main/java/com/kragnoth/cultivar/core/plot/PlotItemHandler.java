@@ -1,72 +1,75 @@
 package com.kragnoth.cultivar.core.plot;
 
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
-import org.jetbrains.annotations.NotNull;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import java.util.List;
 import java.util.function.Supplier;
 
 /** One item handler over many: the members' slots end to end, so one pipe serves a whole plot or machine unit. */
-public final class PlotItemHandler implements IItemHandler {
-    private final Supplier<List<IItemHandler>> members;
+public final class PlotItemHandler implements ResourceHandler<ItemResource> {
+    private final Supplier<? extends List<? extends ResourceHandler<ItemResource>>> members;
 
-    public PlotItemHandler(Supplier<List<IItemHandler>> members) {
+    public PlotItemHandler(Supplier<? extends List<? extends ResourceHandler<ItemResource>>> members) {
         this.members = members;
     }
 
-    private IItemHandler at(int slot, int[] local) {
-        for (IItemHandler h : members.get()) {
-            if (slot < h.getSlots()) {
-                local[0] = slot;
-                return h;
+    private record At(ResourceHandler<ItemResource> handler, int slot) {}
+
+    /** Null past the end: the plot can shrink while a pipe still holds an old slot count. */
+    private At at(int slot) {
+        for (ResourceHandler<ItemResource> h : members.get()) {
+            if (slot < h.size()) {
+                return new At(h, slot);
             }
-            slot -= h.getSlots();
+            slot -= h.size();
         }
         return null;
     }
 
     @Override
-    public int getSlots() {
+    public int size() {
         int n = 0;
-        for (IItemHandler h : members.get()) {
-            n += h.getSlots();
+        for (ResourceHandler<ItemResource> h : members.get()) {
+            n += h.size();
         }
         return n;
     }
 
     @Override
-    public @NotNull ItemStack getStackInSlot(int slot) {
-        int[] l = new int[1];
-        IItemHandler h = at(slot, l);
-        return h == null ? ItemStack.EMPTY : h.getStackInSlot(l[0]);
+    public ItemResource getResource(int slot) {
+        At at = at(slot);
+        return at == null ? ItemResource.EMPTY : at.handler().getResource(at.slot());
     }
 
     @Override
-    public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-        int[] l = new int[1];
-        IItemHandler h = at(slot, l);
-        return h == null ? stack : h.insertItem(l[0], stack, simulate);
+    public long getAmountAsLong(int slot) {
+        At at = at(slot);
+        return at == null ? 0 : at.handler().getAmountAsLong(at.slot());
     }
 
     @Override
-    public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-        int[] l = new int[1];
-        IItemHandler h = at(slot, l);
-        return h == null ? ItemStack.EMPTY : h.extractItem(l[0], amount, simulate);
+    public long getCapacityAsLong(int slot, ItemResource resource) {
+        At at = at(slot);
+        return at == null ? 0 : at.handler().getCapacityAsLong(at.slot(), resource);
     }
 
     @Override
-    public int getSlotLimit(int slot) {
-        int[] l = new int[1];
-        IItemHandler h = at(slot, l);
-        return h == null ? 0 : h.getSlotLimit(l[0]);
+    public boolean isValid(int slot, ItemResource resource) {
+        At at = at(slot);
+        return at != null && at.handler().isValid(at.slot(), resource);
     }
 
     @Override
-    public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-        int[] l = new int[1];
-        IItemHandler h = at(slot, l);
-        return h != null && h.isItemValid(l[0], stack);
+    public int insert(int slot, ItemResource resource, int amount, TransactionContext tx) {
+        At at = at(slot);
+        return at == null ? 0 : at.handler().insert(at.slot(), resource, amount, tx);
+    }
+
+    @Override
+    public int extract(int slot, ItemResource resource, int amount, TransactionContext tx) {
+        At at = at(slot);
+        return at == null ? 0 : at.handler().extract(at.slot(), resource, amount, tx);
     }
 }

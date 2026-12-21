@@ -1,5 +1,6 @@
 package com.kragnoth.cultivar.content.soil;
 
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.crop.PlantHolder;
 import com.kragnoth.cultivar.content.core.CoreModule;
@@ -14,7 +15,6 @@ import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkWatchEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
@@ -44,7 +44,7 @@ public final class SoilModule implements CultivarModule {
     /** Per-chunk map of soil position → amendment. Only chunks that have one carry the attachment. */
     public static final Supplier<AttachmentType<Map<BlockPos, Amendment>>> AMENDMENTS = ATTACHMENTS.register("soil_amendments",
             () -> AttachmentType.<Map<BlockPos, Amendment>>builder(() -> Map.of())
-                    .serialize(SoilAmendments.MAP_CODEC, map -> !map.isEmpty()).build());
+                    .serialize(SoilAmendments.MAP_CODEC.fieldOf("amendments"), map -> !map.isEmpty()).build());
 
     @Override
     public String id() {
@@ -64,7 +64,7 @@ public final class SoilModule implements CultivarModule {
             }
         });
         NeoForge.EVENT_BUS.addListener(SoilModule::onRightClickBlock);
-        NeoForge.EVENT_BUS.addListener((BlockEvent.BreakEvent e) -> {
+        NeoForge.EVENT_BUS.addListener((BreakBlockEvent e) -> {
             if (e.getLevel() instanceof Level level) {
                 SoilAmendments.clear(level, e.getPos());
             }
@@ -102,7 +102,7 @@ public final class SoilModule implements CultivarModule {
         if (result != SoilAmendments.Result.PASS) {
             event.setCanceled(true);
             event.setCancellationResult(result == SoilAmendments.Result.APPLIED
-                    ? InteractionResult.sidedSuccess(level.isClientSide()) : InteractionResult.CONSUME);
+                    ? InteractionResult.SUCCESS : InteractionResult.CONSUME);
         }
     }
 }

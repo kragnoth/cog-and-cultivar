@@ -1,9 +1,7 @@
 name: Build
 
-on:
-  push:
-    branches: [main]
-  pull_request:
+# Manual only on mc26.1.2: the build needs the private Slagworks repo next to this one (secret SLAGWORKS_TOKEN).
+on: workflow_dispatch
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -11,28 +9,29 @@ concurrency:
 
 jobs:
   build:
-    name: Create ${{ matrix.create }}
+    name: Slagworks (26.1.2)
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        # First entry is the compile baseline (oldest supported). Others must also build and pass tests.
-        # Add a version here to test it too (6.0.11 is unreleased; it's the 26.1 base).
-        create: ['6.0.10-281']
-    env:
-      CREATE: -Pcreate_version=${{ matrix.create }}
+    defaults:
+      run:
+        working-directory: cog-and-cultivar
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0  # full history: build.gradle derives the version patch from it
+          path: cog-and-cultivar
+      - uses: actions/checkout@v5
+        with:
+          repository: kragnoth/slagworks
+          token: ${{ secrets.SLAGWORKS_TOKEN }}
+          path: slagworks
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Build and checks (includes client/server sidedness guard)
-        run: ./gradlew build --no-daemon $CREATE
+        run: ./gradlew build --no-daemon
 
       - name: Every shipped cross is breedable
         run: python3 tools/data/check_crosses.py
@@ -41,7 +40,6 @@ jobs:
         run: python3 tools/ponder/ponder_lang.py --check
 
       - name: Datagen is up to date
-        if: matrix.create == '6.0.10-281'
         run: |
           ./gradlew runData --no-daemon
           git add -N src/generated
@@ -50,15 +48,10 @@ jobs:
             exit 1
           fi
 
-      - name: Dedicated server game tests (with optional compat mods)
-        run: ./gradlew runGameTestServer --no-daemon $CREATE
-
-      - name: Dedicated server game tests (without optional compat mods)
-        if: matrix.create == '6.0.10-281'
-        run: ./gradlew runGameTestServer --no-daemon $CREATE -Pwith_delight=false
+      - name: Dedicated server game tests
+        run: ./gradlew runGameTestServer --no-daemon
 
       - uses: actions/upload-artifact@v5
-        if: matrix.create == '6.0.10-281'
         with:
           name: cultivar-jar
-          path: build/libs/*.jar
+          path: cog-and-cultivar/build/libs/*.jar

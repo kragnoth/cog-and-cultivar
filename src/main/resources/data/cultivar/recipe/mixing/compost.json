@@ -1,1 +1,14 @@
-{"type":"create:mixing","ingredients":[{"item":"minecraft:dirt"},{"item":"minecraft:bone_meal"},{"item":"minecraft:rotten_flesh"}],"results":[{"id":"cultivar:compost","count":3}]}
+{
+  "type": "slagworks:mixing",
+  "ingredients": [
+    "minecraft:dirt",
+    "minecraft:bone_meal",
+    "minecraft:rotten_flesh"
+  ],
+  "results": [
+    {
+      "id": "cultivar:compost",
+      "count": 3
+    }
+  ]
+}

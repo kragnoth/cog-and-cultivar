@@ -1,6 +1,5 @@
 package com.kragnoth.cultivar.gametest;
 
-import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Plant;
@@ -12,37 +11,32 @@ import com.kragnoth.cultivar.content.field.FieldCropModule;
 import com.kragnoth.cultivar.content.field.FieldPlanting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmBlock;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraft.world.level.block.FarmlandBlock;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** Field crops: planting rules, right-click harvest + replant, wheat-style break drops, popping off lost soil. */
-@GameTestHolder(Cultivar.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class FieldCropTests {
     private FieldCropTests() {}
 
     private static Holder<Plant> plant(GameTestHelper h, String id) {
-        return h.getLevel().registryAccess().registryOrThrow(CultivarRegistries.PLANT)
-                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.parse(id)));
+        return h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT)
+                .getOrThrow(ResourceKey.create(CultivarRegistries.PLANT, Identifier.parse(id)));
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void plantHarvestReplantAndBreak(GameTestHelper h) {
         var level = h.getLevel();
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
         BlockPos soil = new BlockPos(1, 0, 1);
-        h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(soil.above(), Blocks.AIR); // the test area is walled in barriers
         ItemStack seeds = CultivarSeedItem.of(Genome.base(wheat));
         seeds.setCount(2);
@@ -51,7 +45,7 @@ public final class FieldCropTests {
         h.assertTrue(seeds.getCount() == 1, "one seed spent");
         BlockPos at = soil.above();
         h.assertBlockPresent(FieldCropModule.FIELD_CROP.get(), at);
-        FieldCropBlockEntity crop = (FieldCropBlockEntity) h.getBlockEntity(at);
+        FieldCropBlockEntity crop = h.getBlockEntity(at, FieldCropBlockEntity.class);
         h.assertTrue(crop.genome() != null && crop.genome().species().is(wheat) && crop.stage() == 0, "genome kept, stage 0");
         h.assertTrue(FieldPlanting.tryPlant(level, h.absolutePos(soil), seeds, null) == FieldPlanting.Result.PASS, "occupied spot: no second plant");
 
@@ -75,7 +69,7 @@ public final class FieldCropTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void refusesWrongSoilTallPlantsAndNonSoil(GameTestHelper h) {
         var level = h.getLevel();
         var access = level.registryAccess();
@@ -88,7 +82,7 @@ public final class FieldCropTests {
                 "stone isn't a soil: the click passes through");
 
         // A Cultivar soil wheat can't grow on, even with water, cloches or heat.
-        var wrong = access.registryOrThrow(CultivarRegistries.SOIL).stream()
+        var wrong = access.lookupOrThrow(CultivarRegistries.SOIL).stream()
                 .filter(s -> SoilMatch.fit(wheat.value().requirements(), s, 1) == SoilMatch.Fit.NO)
                 .flatMap(s -> s.blocks().stream()).filter(b -> !(b.value() instanceof com.kragnoth.cultivar.api.soil.SoilHost)).findFirst();
         if (wrong.isPresent()) {
@@ -103,36 +97,36 @@ public final class FieldCropTests {
     }
 
     /** Field crops grow by the same rules as trellis crops: random ticks on good soil take them to maturity. */
-    @GameTest(template = "empty", timeoutTicks = 200)
+    @CultivarTest(ticks = 200)
     public static void growsOnRandomTicks(GameTestHelper h) {
         var level = h.getLevel();
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
         BlockPos soil = new BlockPos(1, 0, 1);
-        h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(soil.above(), Blocks.AIR); // the test area is walled in barriers
         h.setBlock(soil.above().east(), Blocks.GLOWSTONE.defaultBlockState()); // light regardless of time of day
         FieldPlanting.tryPlant(level, h.absolutePos(soil), CultivarSeedItem.of(Genome.base(wheat)), null);
-        FieldCropBlockEntity crop = (FieldCropBlockEntity) h.getBlockEntity(soil.above());
+        FieldCropBlockEntity crop = h.getBlockEntity(soil.above(), FieldCropBlockEntity.class);
         for (int i = 0; i < 4000 && !crop.isMature(); i++) {
-            crop.randomTick(level, level.random);
+            crop.randomTick(level, level.getRandom());
         }
         h.assertTrue(crop.isMature(), "wheat matures on moist lit farmland");
         h.succeed();
     }
 
     private static FieldCropBlockEntity fieldCrop(GameTestHelper h, BlockPos at, Holder<Plant> plant, int stage, int room) {
-        h.setBlock(at.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(at.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         for (int i = 1; i < room; i++) {
             h.setBlock(at.above(i), Blocks.AIR);
         }
         h.setBlock(at, FieldCropModule.FIELD_CROP.get());
-        FieldCropBlockEntity crop = (FieldCropBlockEntity) h.getBlockEntity(at);
+        FieldCropBlockEntity crop = h.getBlockEntity(at, FieldCropBlockEntity.class);
         crop.plant().set(Genome.base(plant), stage, false);
         return crop;
     }
 
     /** Tall plants stack field-crop segments like cane; breaking a segment cuts the plant down to below it. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void tallFieldCropsStackAndCut(GameTestHelper h) {
         var level = h.getLevel();
         Holder<Plant> cane = plant(h, "minecraft:sugar_cane");
@@ -159,7 +153,7 @@ public final class FieldCropTests {
     }
 
     /** Shears, spade, satchel and a trellis all work on field crops. */
-    @GameTest(template = "empty")
+    @CultivarTest
     public static void toolsWorkOnFieldCrops(GameTestHelper h) {
         var level = h.getLevel();
         Holder<Plant> wheat = plant(h, "minecraft:wheat");
@@ -184,10 +178,10 @@ public final class FieldCropTests {
         use.apply(spade, b);
         h.assertBlockNotPresent(FieldCropModule.FIELD_CROP.get(), b);
         h.assertBlockPresent(Blocks.FARMLAND, b.below());
-        h.setBlock(c.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
+        h.setBlock(c.below(), Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
         h.setBlock(c, Blocks.AIR);
         use.apply(spade, c.below());
-        h.assertTrue(h.getBlockEntity(c) instanceof FieldCropBlockEntity moved && moved.stage() == 5, "spade sets the plant down at its stage");
+        h.assertTrue(h.getLevel().getBlockEntity(h.absolutePos(c)) instanceof FieldCropBlockEntity moved && moved.stage() == 5, "spade sets the plant down at its stage");
 
         // Satchel on a ripe field crop: harvest and gather seed; it stays planted.
         BlockPos d = new BlockPos(0, 1, 2);
@@ -200,7 +194,7 @@ public final class FieldCropTests {
         FieldCropBlockEntity field = fieldCrop(h, e, wheat, 4, 1);
         com.kragnoth.cultivar.content.field.FieldTakeover.intoTrellis(level, field,
                 new ItemStack(com.kragnoth.cultivar.content.crop.CropModule.TIMBER_TRELLIS.get()), player);
-        h.assertTrue(h.getBlockEntity(e) instanceof com.kragnoth.cultivar.content.crop.CropBlockEntity trellis
+        h.assertTrue(h.getLevel().getBlockEntity(h.absolutePos(e)) instanceof com.kragnoth.cultivar.content.crop.CropBlockEntity trellis
                 && trellis.hasPlant() && trellis.stage() == 4, "a trellis takes over the field crop at its stage");
         h.succeed();
     }

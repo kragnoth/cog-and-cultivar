@@ -56,8 +56,8 @@ def crossbreeding():
 def assaying():
     t = Template(5, 3, 5)
     plate(t, 5, 5, 'minecraft:smooth_stone')
-    t.set(0, 0, 2, 'create:creative_motor[facing=up,waterlogged=false]')
-    t.set(0, 1, 2, 'create:cogwheel[axis=y,waterlogged=false]')  # meshes with the first Assayer like a crafter's cog
+    t.set(0, 0, 2, 'slagworks:creative_motor[facing=up,waterlogged=false]')
+    t.set(0, 1, 2, 'slagworks:cogwheel[axis=y,waterlogged=false]')  # meshes with the first Assayer like a crafter's cog
     t.set(1, 1, 2, 'cultivar:assaying_engine')
     t.set(2, 1, 2, 'cultivar:brass_assaying_engine')
     t.set(3, 1, 2, 'cultivar:chromatic_assaying_engine')
@@ -95,7 +95,7 @@ def sprinkler():
     """A Sprinkler on a fluid pipe in the middle of a 5x5 of farmland."""
     t = Template(5, 3, 5)
     plate(t, 5, 5, 'minecraft:farmland[moisture=7]')
-    t.set(2, 0, 2, 'create:fluid_pipe[axis=y,waterlogged=false,up=true,down=true,north=false,south=false,east=false,west=false]')
+    t.set(2, 0, 2, 'slagworks:fluid_pipe[axis=y,waterlogged=false,up=true,down=true,north=false,south=false,east=false,west=false]')
     t.set(2, 1, 2, 'cultivar:sprinkler[facing=up,active=true]')
     return t
 
@@ -107,8 +107,8 @@ def planter_beds():
     for x in (2, 3, 4):
         for z in (1, 2, 3):
             t.set(x, 1, z, 'cultivar:planter_bed')
-    t.set(5, 0, 1, 'create:creative_motor[facing=up,waterlogged=false]')
-    t.set(5, 1, 1, 'create:cogwheel[axis=y,waterlogged=false]')  # meshes with the corner bed, like a crafter
+    t.set(5, 0, 1, 'slagworks:creative_motor[facing=up,waterlogged=false]')
+    t.set(5, 1, 1, 'slagworks:cogwheel[axis=y,waterlogged=false]')  # meshes with the corner bed, like a crafter
     t.set(1, 1, 1, 'minecraft:hopper[enabled=true,facing=east]')
     t.set(1, 2, 1, 'minecraft:chest[facing=west,type=single,waterlogged=false]')
     return t
@@ -121,8 +121,8 @@ def seed_vault():
     t.set(3, 1, 3, 'cultivar:seed_vault[facing=south,half=lower]')
     t.set(3, 2, 3, 'cultivar:seed_vault[facing=south,half=upper]')
     for (fx, fz, facing), (dx, dz) in (((3, 2, 'north'), (3, 1)), ((2, 3, 'west'), (1, 3)), ((4, 3, 'east'), (5, 3))):
-        t.set(fx, 1, fz, f'create:andesite_funnel[extracting=true,facing={facing},powered=false,waterlogged=false]')
-        t.set(dx, 1, dz, 'create:depot')
+        t.set(fx, 1, fz, f'slagworks:andesite_funnel[extracting=true,facing={facing},powered=false,waterlogged=false]')
+        t.set(dx, 1, dz, 'slagworks:depot')
     return t
 
 
@@ -133,8 +133,8 @@ def trial_beds():
     for x in (1, 2, 3):
         for z in (1, 2, 3):
             t.set(x, 1, z, 'cultivar:trial_bed')
-    t.set(4, 0, 1, 'create:creative_motor[facing=up,waterlogged=false]')
-    t.set(4, 1, 1, 'create:cogwheel[axis=y,waterlogged=false]')
+    t.set(4, 0, 1, 'slagworks:creative_motor[facing=up,waterlogged=false]')
+    t.set(4, 1, 1, 'slagworks:cogwheel[axis=y,waterlogged=false]')
     return t
 
 

@@ -44,9 +44,9 @@ public final class Knowledge {
 
     /** Fires {@code cultivar:learned_plant} for newly learned species. */
     public static void award(ServerPlayer player, Set<ResourceKey<Plant>> learned) {
-        var access = player.serverLevel().registryAccess();
-        var plants = access.registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT);
-        var mutations = access.registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.MUTATION);
+        var access = player.level().registryAccess();
+        var plants = access.lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT);
+        var mutations = access.lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.MUTATION);
         boolean bred = mutations.stream().anyMatch(m -> m.child().unwrapKey().map(learned::contains).orElse(false));
         long known = get(player).researched().stream().filter(plants::containsKey).count();
         LedgerModule.LEARNED_PLANT.get().trigger(player, learned, bred, plants.size() > 0 && known >= plants.size());

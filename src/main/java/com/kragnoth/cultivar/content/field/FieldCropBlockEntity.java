@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.field;
 
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.kragnoth.cultivar.api.crop.CropView;
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.content.crop.CropInfo;
@@ -7,7 +9,7 @@ import com.kragnoth.cultivar.content.crop.plant.PlantCore;
 import com.kragnoth.cultivar.content.crop.tick.CropTickContext;
 import com.kragnoth.cultivar.content.crop.tick.CropTickPhases;
 import com.kragnoth.cultivar.api.influence.InfluenceEffects;
-import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -21,7 +23,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -129,7 +131,7 @@ public class FieldCropBlockEntity extends BlockEntity implements CropView, IHave
         }
         if (plant.isMature()) {
             for (int i = 0; i < species.blocksAt(stage) - segment; i++) {
-                plant.rollProducts(drops, level.random);
+                plant.rollProducts(drops, level.getRandom());
             }
         }
         plant.setStage(target);
@@ -184,15 +186,15 @@ public class FieldCropBlockEntity extends BlockEntity implements CropView, IHave
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        plant.save(tag, registries);
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        plant.save(tag);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        plant.load(tag, registries);
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
+        plant.load(tag);
     }
 
     @Override
@@ -206,14 +208,14 @@ public class FieldCropBlockEntity extends BlockEntity implements CropView, IHave
     }
 
     @Override
-    public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
-        super.onDataPacket(net, packet, registries);
+    public void onDataPacket(net.minecraft.network.Connection net, ValueInput tag) {
+        super.onDataPacket(net, tag);
         rerenderOnClient();
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
-        super.handleUpdateTag(tag, registries);
+    public void handleUpdateTag(ValueInput tag) {
+        super.handleUpdateTag(tag);
         rerenderOnClient();
     }
 

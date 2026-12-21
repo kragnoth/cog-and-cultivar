@@ -5,7 +5,7 @@ import com.kragnoth.cultivar.api.plant.Plant;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,7 +14,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,11 +51,11 @@ public class VaultMenu extends AbstractContainerMenu {
     private final Player player;
     private int sentVersion = -1;
     /** Server: the species page the screen is showing, if any. */
-    private @Nullable VaultPayloads.Page open;
+    private VaultPayloads.@Nullable Page open;
 
     // Client copies of what the server sent.
     public List<VaultPayloads.SpeciesList.Species> species = List.of();
-    public @Nullable VaultPayloads.Detail detail;
+    public VaultPayloads.@Nullable Detail detail;
 
     public VaultMenu(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
         this(id, inv, buf.readBlockPos());
@@ -125,7 +125,7 @@ public class VaultMenu extends AbstractContainerMenu {
         sentVersion = v.storage.version();
         List<VaultPayloads.SpeciesList.Species> rows = new ArrayList<>();
         for (var t : v.storage.species()) {
-            rows.add(new VaultPayloads.SpeciesList.Species(t.species().location(), t.assayed(), t.unassayed()));
+            rows.add(new VaultPayloads.SpeciesList.Species(t.species().identifier(), t.assayed(), t.unassayed()));
         }
         PacketDistributor.sendToPlayer(sp, new VaultPayloads.SpeciesList(containerId, rows));
         if (open != null) {
@@ -195,7 +195,7 @@ public class VaultMenu extends AbstractContainerMenu {
         detail = page;
     }
 
-    public static ResourceLocation id(ResourceKey<Plant> key) {
-        return key.location();
+    public static Identifier id(ResourceKey<Plant> key) {
+        return key.identifier();
     }
 }

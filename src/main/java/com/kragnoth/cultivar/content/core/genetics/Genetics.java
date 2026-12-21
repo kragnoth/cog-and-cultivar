@@ -53,12 +53,12 @@ public final class Genetics {
     }
 
     public static int max(ResourceKey<Stat> stat) {
-        Stat def = CultivarRegistries.STAT.get(stat);
+        Stat def = CultivarRegistries.STAT.getValue(stat);
         return def == null ? 10 : def.defaultMax();
     }
 
     public static int min(ResourceKey<Stat> stat) {
-        Stat def = CultivarRegistries.STAT.get(stat);
+        Stat def = CultivarRegistries.STAT.getValue(stat);
         return def == null ? 1 : def.defaultMin();
     }
 

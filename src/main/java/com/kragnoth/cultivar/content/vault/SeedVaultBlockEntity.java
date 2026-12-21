@@ -1,5 +1,9 @@
 package com.kragnoth.cultivar.content.vault;
 
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
 import com.kragnoth.cultivar.api.plant.Plant;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import net.minecraft.ChatFormatting;
@@ -8,22 +12,19 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,7 +34,7 @@ import java.util.List;
  * block: its update tag carries only a summary (totals and the {@link #LABELS} most-stocked species, for the drawer
  * labels on its front). Open screens get pages of data through {@link VaultMenu}'s payloads instead.
  */
-public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation {
+public class SeedVaultBlockEntity extends BlockEntity implements com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation {
     /** Drawer labels on the front: 3 x 3 per half. */
     public static final int LABELS = 18;
 
@@ -49,116 +50,15 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
     /** Cleared when a creative player breaks an empty vault, or once it has dropped. */
     boolean dropSelf = true;
 
-    /**
-     * Automation, and what storage buses (AE2, Tarbound) list: one slot per kind of seed with its real count, in
-     * {@link VaultStorage#ranked} order (species most-stocked first, each species best seed first), plus a last slot
-     * that only accepts. So a pipe pulling the first slot, or a funnel filtered to a species, gets the best seed, the
-     * same one a right-click in the screen gives. Every slot takes inserts.
-     */
-    public final IItemHandler automation = new IItemHandler() {
-        private @Nullable VaultStorage.Key key(int slot) {
-            var list = storage.ranked();
-            return slot >= 0 && slot < list.size() ? list.get(slot) : null;
-        }
-
-        @Override
-        public int getSlots() {
-            return storage.ranked().size() + 1;
-        }
-
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            VaultStorage.Key k = key(slot);
-            long n = k == null ? 0 : storage.count(k);
-            return n <= 0 ? ItemStack.EMPTY : k.stack((int) Math.min(Integer.MAX_VALUE, n));
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return storage.insert(stack, simulate);
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            VaultStorage.Key k = key(slot);
-            return k == null ? ItemStack.EMPTY : storage.extract(k, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return Integer.MAX_VALUE;
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return VaultStorage.keyOf(stack) != null;
-        }
-    };
-
+    private final VaultHandler.Pending pending = new VaultHandler.Pending(storage);
+    /** Automation, and what storage buses (AE2, Tarbound) list: every kind of seed. */
+    public final ResourceHandler<ItemResource> automation = new VaultHandler(storage, pending, null);
     /**
      * The lower half's marked sides (seen from the front): left, a "?" plaque, gives unassayed seeds only (for Assayer
      * lines); right, a "!" plaque, gives assayed seeds only, best first (for Planter Beds). Inserts work as on any side.
      */
-    public final IItemHandler unassayedOnly = new Filtered(false);
-    public final IItemHandler assayedOnly = new Filtered(true);
-
-    /** The ranked slots ({@link #automation}) narrowed to assayed or to unassayed seeds. */
-    private final class Filtered implements IItemHandler {
-        private final boolean assayed;
-        private List<VaultStorage.Key> source = List.of();
-        private List<VaultStorage.Key> keys = List.of();
-
-        Filtered(boolean assayed) {
-            this.assayed = assayed;
-        }
-
-        private List<VaultStorage.Key> keys() {
-            List<VaultStorage.Key> ranked = storage.ranked();
-            if (ranked != source) {
-                source = ranked;
-                keys = ranked.stream().filter(k -> k.assayed() == assayed).toList();
-            }
-            return keys;
-        }
-
-        private @Nullable VaultStorage.Key key(int slot) {
-            var list = keys();
-            return slot >= 0 && slot < list.size() ? list.get(slot) : null;
-        }
-
-        @Override
-        public int getSlots() {
-            return keys().size() + 1;
-        }
-
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            VaultStorage.Key k = key(slot);
-            long n = k == null ? 0 : storage.count(k);
-            return n <= 0 ? ItemStack.EMPTY : k.stack((int) Math.min(Integer.MAX_VALUE, n));
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return storage.insert(stack, simulate);
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            VaultStorage.Key k = key(slot);
-            return k == null ? ItemStack.EMPTY : storage.extract(k, amount, simulate);
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return Integer.MAX_VALUE;
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return VaultStorage.keyOf(stack) != null;
-        }
-    }
+    public final ResourceHandler<ItemResource> unassayedOnly = new VaultHandler(storage, pending, false);
+    public final ResourceHandler<ItemResource> assayedOnly = new VaultHandler(storage, pending, true);
 
     public SeedVaultBlockEntity(BlockPos pos, BlockState state) {
         super(VaultModule.VAULT_BE.get(), pos, state);
@@ -207,11 +107,17 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
         if (!storage.isEmpty()) {
             long total = storage.total();
             int species = storage.species().size();
-            java.util.UUID id = VaultStash.get(server.getServer()).put(storage.save(server.registryAccess()));
+            java.util.UUID id = VaultStash.get(server.getServer()).put(storage.saveRaw(server.registryAccess()));
             item.set(VaultModule.CONTENTS.get(), new VaultStash.Contents(id, total, species));
             storage.clear();
         }
         Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), item);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        dropSelf(); // the vault drops itself, seeds kept inside; the loot table is empty
     }
 
     /** Comparator: how much of the genome cap is used. */
@@ -238,7 +144,7 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
         CompoundTag tag = new CompoundTag();
         var species = storage.species();
         ListTag top = new ListTag();
-        species.stream().limit(LABELS).forEach(s -> top.add(StringTag.valueOf(s.species().location().toString())));
+        species.stream().limit(LABELS).forEach(s -> top.add(StringTag.valueOf(s.species().identifier().toString())));
         tag.put("Labels", top);
         tag.putLong("Total", storage.total());
         tag.putInt("Species", species.size());
@@ -251,41 +157,36 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+    public void handleUpdateTag(ValueInput tag) {
         readSummary(tag);
     }
 
     @Override
-    public void onDataPacket(net.minecraft.network.Connection net, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
-        readSummary(packet.getTag());
+    public void onDataPacket(net.minecraft.network.Connection net, ValueInput tag) {
+        readSummary(tag);
     }
 
-    private void readSummary(CompoundTag tag) {
+    private void readSummary(ValueInput tag) {
         labels.clear();
-        for (Tag t : tag.getList("Labels", Tag.TAG_STRING)) {
-            ResourceLocation id = ResourceLocation.tryParse(t.getAsString());
-            if (id != null) {
-                labels.add(ResourceKey.create(CultivarRegistries.PLANT, id));
-            }
+        for (Identifier id : tag.listOrEmpty("Labels", Identifier.CODEC)) {
+            labels.add(ResourceKey.create(CultivarRegistries.PLANT, id));
         }
-        clientTotal = tag.getLong("Total");
-        clientSpecies = tag.getInt("Species");
+        clientTotal = tag.getLongOr("Total", 0L);
+        clientSpecies = tag.getIntOr("Species", 0);
     }
 
     // ---------------------------------------------------------------- persistence
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Seeds", storage.save(registries));
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        storage.save(tag.list("Seeds", VaultStorage.Saved.CODEC));
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Seeds")) {
-            storage.load(tag.getList("Seeds", Tag.TAG_COMPOUND), registries);
-        }
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
+        tag.list("Seeds", VaultStorage.Saved.CODEC).ifPresent(storage::load); // absent in the client summary
     }
 
     @Override

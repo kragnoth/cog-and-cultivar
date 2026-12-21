@@ -1,43 +1,35 @@
 package com.kragnoth.cultivar.content.bed;
 
-import com.kragnoth.cultivar.content.cloche.ClocheType;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 import com.kragnoth.cultivar.api.genetics.Genome;
 import com.kragnoth.cultivar.api.plant.Fertilizer;
+import com.kragnoth.cultivar.content.cloche.ClocheType;
 import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.crop.TrellisBlock;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
-import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
+import com.kragnoth.cultivar.core.plot.PlotTracker;
+import com.kragnoth.cultivar.core.transfer.AutomationView;
+import com.kragnoth.cultivar.core.transfer.SlotInventory;
+import com.kragnoth.cultivar.core.transfer.WaterTank;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-
-import com.kragnoth.cultivar.core.plot.PlotTracker;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 
 /**
  * Planter Bed: a self-contained growing station under one trellis. Holds a soil (acts as it), seeds, fertilizer,
@@ -45,14 +37,14 @@ import java.util.Optional;
  * seeds, harvests a mature crop into the plot's outputs (produce only; seeds come from the Seed Satchel), and,
  * with water, gives the crop extra growth ticks and +1 humidity; it occasionally spends a fertilizer.
  */
-public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.base.KineticBlockEntity {
+public class PlanterBedBlockEntity extends com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity {
     /** Seed stock (4 slots, best kept), fertilizer, trellis and cloche supply, 9 outputs. */
     public static final int SEEDS = 0, SEED_SLOTS = 4, FERTILIZER = 4, TRELLIS = 5, CLOCHE = 6, OUT_START = 7, SLOTS = 16;
     public static final int CAPACITY = 4000;
 
-    public final ItemStackHandler inventory = new ItemStackHandler(SLOTS) {
+    public final SlotInventory inventory = new SlotInventory(SLOTS) {
         @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+        public boolean isItemValid(int slot, ItemStack stack) {
             if (level == null) {
                 return false;
             }
@@ -78,46 +70,14 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
      * Automation: seeds, fertilizer, trellises and cloches go in. Normally only the crop outputs come out; while the
      * plot is in Dismantle mode every slot can be pulled, so the whole plot empties through its pipes.
      */
-    public final IItemHandler automation = new IItemHandler() {
-        @Override
-        public int getSlots() {
-            return SLOTS;
-        }
+    public final ResourceHandler<ItemResource> automation = new AutomationView(inventory,
+            slot -> slot < OUT_START, slot -> slot >= OUT_START || isPlotDismantling());
 
-        @Override
-        public @NotNull ItemStack getStackInSlot(int slot) {
-            return inventory.getStackInSlot(slot);
-        }
-
-        @Override
-        public @NotNull ItemStack insertItem(int slot, @NotNull ItemStack stack, boolean simulate) {
-            return slot < OUT_START ? inventory.insertItem(slot, stack, simulate) : stack;
-        }
-
-        @Override
-        public @NotNull ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot >= OUT_START || isPlotDismantling() ? inventory.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
-        }
-
-        @Override
-        public int getSlotLimit(int slot) {
-            return 64;
-        }
-
-        @Override
-        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
-            return slot < OUT_START && inventory.isItemValid(slot, stack);
-        }
-    };
-
-    public final FluidTank tank = new FluidTank(CAPACITY, fs -> fs.getFluid().is(FluidTags.WATER)) {
-        @Override
-        protected void onContentsChanged() {
-            setChanged();
-            needsSync = true;
-            syncWaterIfChanged();
-        }
-    };
+    public final WaterTank tank = new WaterTank(CAPACITY, () -> {
+        setChanged();
+        needsSync = true;
+        syncWaterIfChanged();
+    });
 
     private @Nullable BlockState soil;
     /** Inventory/tank changed: send clients (goggles) an update, at most once a second. */
@@ -127,7 +87,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     private final PlotTracker<PlanterBedBlockEntity> tracker =
             new PlotTracker<>(this, PlanterBedBlockEntity.class, BedNetwork.MAX_BEDS, b -> b.tracker);
     /** The plot's mode (Create value box, plot-wide; every bed of the plot holds the same value). */
-    private com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<BedMode> mode;
+    private com.kragnoth.slagworks.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<BedMode> mode;
     /** This bed's trellis is a grafting frame the bed keeps re-arming (set when it sees a cross above). */
     private boolean breeding;
 
@@ -136,10 +96,10 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     }
 
     @Override
-    public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {
-        mode = new com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<>(BedMode.class,
+    public void addBehaviours(List<com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {
+        mode = new com.kragnoth.slagworks.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<>(BedMode.class,
                 Component.translatable("cultivar.bed.mode"), this,
-                new com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform((state, d) -> d.getAxis().isHorizontal()));
+                new com.kragnoth.slagworks.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform((state, d) -> d.getAxis().isHorizontal()));
         mode.requiresWrench();
         mode.withCallback(i -> setPlotMode(BedMode.values()[Math.clamp(i, 0, BedMode.values().length - 1)]));
         behaviours.add(mode);
@@ -258,7 +218,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         boolean watered = !tank.isEmpty();
         if (watered && ++ticksSinceDrain >= CultivarServerConfig.BED_TICKS_PER_MB.get()) {
             ticksSinceDrain = 0;
-            tank.drain(1, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            tank.consume(1);
         }
         cycleProgress += rpm / 32f;
         if (cycleProgress < CultivarServerConfig.BED_CYCLE.get()) {
@@ -315,7 +275,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             breeding = false;
             return;
         }
-        var random = server.random;
+        var random = server.getRandom();
         BlockState trellis = server.getBlockState(above);
         // A child just born on this bed's frame (frame gone, plant there) is handled below, not reshaped.
         boolean childWaiting = breeding && crop.hasPlant() && !trellis.getValue(TrellisBlock.CROSS);
@@ -754,13 +714,19 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     // ---------------------------------------------------------------- persistence / sync
 
     @Override
-    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.write(tag, registries, clientPacket);
-        tag.put("Inventory", inventory.serializeNBT(registries));
-        tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
+    public void destroy() {
+        dropContents();
+        super.destroy();
+    }
+
+    @Override
+    protected void write(ValueOutput tag, boolean clientPacket) {
+        super.write(tag, clientPacket);
+        inventory.serialize(tag.child("Inventory"));
+        tank.serialize(tag.child("Tank"));
         tag.putBoolean("Breeding", breeding);
         if (soil != null) {
-            tag.put("Soil", NbtUtils.writeBlockState(soil));
+            tag.store("Soil", BlockState.CODEC, soil);
         }
         if (clientPacket) {
             tag.putBoolean("Water", !tank.isEmpty());
@@ -770,40 +736,34 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     }
 
     @Override
-    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
-        super.read(tag, registries, clientPacket);
+    protected void read(ValueInput tag, boolean clientPacket) {
+        super.read(tag, clientPacket);
         if (clientPacket) {
-            if (readClientState(tag, registries)) {
+            if (readClientState(tag)) {
                 rerender(); // only soil/water change the look; stock updates don't rebuild the chunk
             }
             return;
         }
-        inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
-        tank.readFromNBT(registries, tag.getCompound("Tank"));
-        breeding = tag.getBoolean("Breeding");
-        if (tag.getBoolean("Dismantling") && mode != null) { // saves from before modes: the wrench toggle
+        inventory.deserialize(tag.childOrEmpty("Inventory"));
+        tank.deserialize(tag.childOrEmpty("Tank"));
+        breeding = tag.getBooleanOr("Breeding", false);
+        if (tag.getBooleanOr("Dismantling", false) && mode != null) { // saves from before modes: the wrench toggle
             mode.value = BedMode.DISMANTLE.ordinal();
         }
-        cycleProgress = tag.getFloat("CycleProgress");
-        readClientState(tag, registries);
+        cycleProgress = tag.getFloatOr("CycleProgress", 0f);
+        readClientState(tag);
     }
 
     /** Returns whether anything that affects rendering (soil, water presence) changed. */
-    private boolean readClientState(CompoundTag tag, HolderLookup.Provider registries) {
+    private boolean readClientState(ValueInput tag) {
         BlockState oldSoil = soil;
         boolean oldWater = syncedWater;
-        soil = tag.contains("Soil") ? NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), tag.getCompound("Soil")) : null;
-        if (tag.contains("Water")) {
-            syncedWater = tag.getBoolean("Water");
-        }
+        soil = tag.read("Soil", BlockState.CODEC).orElse(null);
+        syncedWater = tag.getBooleanOr("Water", syncedWater);
         if (level != null && level.isClientSide()) {
-            if (tag.contains("Inventory")) {
-                inventory.deserializeNBT(registries, tag.getCompound("Inventory"));
-            }
-            if (tag.contains("Tank")) {
-                tank.readFromNBT(registries, tag.getCompound("Tank"));
-            }
-            breeding = tag.getBoolean("Breeding");
+            tag.child("Inventory").ifPresent(inventory::deserialize);
+            tag.child("Tank").ifPresent(tank::deserialize);
+            breeding = tag.getBooleanOr("Breeding", false);
         }
         return !java.util.Objects.equals(oldSoil, soil) || oldWater != syncedWater;
     }
