@@ -9,11 +9,11 @@ import com.kragnoth.cultivar.content.crop.CropBlockEntity;
 import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.ledger.LedgerItem;
-import com.simibubi.create.api.behaviour.display.DisplaySource;
-import com.simibubi.create.api.registry.CreateRegistries;
-import com.simibubi.create.content.redstone.displayLink.DisplayLinkContext;
-import com.simibubi.create.content.redstone.displayLink.source.SingleLineDisplaySource;
-import com.simibubi.create.content.redstone.displayLink.target.DisplayTargetStats;
+import com.kragnoth.slagworks.api.behaviour.display.DisplaySource;
+import com.kragnoth.slagworks.api.registry.CreateRegistries;
+import com.kragnoth.slagworks.content.redstone.displayLink.DisplayLinkContext;
+import com.kragnoth.slagworks.content.redstone.displayLink.source.SingleLineDisplaySource;
+import com.kragnoth.slagworks.content.redstone.displayLink.target.DisplayTargetStats;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
@@ -56,7 +56,7 @@ public final class CultivarDisplaySources {
                         (int) (engine.progress() * 100 / AssayingEngineBlockEntity.WORK));
             }
             int known = LedgerItem.data(ledger).researched().size();
-            int total = context.level().registryAccess().registryOrThrow(CultivarRegistries.PLANT).size();
+            int total = context.level().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).size();
             return Component.translatable("cultivar.display.ledger", known, total);
         }
 

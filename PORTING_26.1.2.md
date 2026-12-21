@@ -10,12 +10,12 @@ classes and the `slagworks` namespace, and `slagworks` is the required mod. It i
 
 | Feature | Why | Back on when |
 |---|---|---|
-| Display Link sources (Assayer, crops, beds) | Slagworks has no display links | its G2 job lands: move `CultivarDisplaySources` back and register + bind it in `CreateContent` |
-| Stress lines on Assayer tooltips | Slagworks has no `KineticStats` | it is ported (`TooltipClientModule`) |
 | `SceneShooter` (dev screenshot harness) | dev tool, needs the new world-creation API | wanted again |
 | Farmer's Delight and add-ons in the dev run | none has a 26.1.2 build on Modrinth yet (2026-12-21) | they do; their Cultivar data is still in, behind its load conditions |
 
-The Chromatic Assayer's recipe only loads if `slagworks:chromatic_compound` exists, which it doesn't yet.
+Display Link sources, stress lines on Assayer tooltips and the Chromatic Assayer's recipe are on since 2026-12-21; they
+need Slagworks' branch `port/create-jobs` (or `main` once it is merged). Chromatic compound has no survival recipe in
+Create 6, so a pack has to add one.
 
 ## Changed
 
@@ -29,7 +29,7 @@ The Chromatic Assayer's recipe only loads if `slagworks:chromatic_compound` exis
   `DelegateBlockStateModel`s); Assayer, beds and vault labels use extract -> render state -> submit.
 - **Item models**: `assets/cultivar/items/*.json`; the seed tint is the `cultivar:seed` tint source, the spade's sprout
   and the satchel's dial are `has_component` conditions.
-- **Sounds**: Slagworks lacks Create's spouting and clipboard sounds; the Sprinkler uses a vanilla splash, the Assayer
+- **Sounds**: Slagworks lacks Create's spouting sound; the Sprinkler uses a vanilla splash, the Assayer
   Slagworks' `confirm`.
 - **Art**: `block/assayer/brass_side` (`tools/art/gen_brass_side.py`) stands in for Create's crafter side texture.
   `tools/art/gen_assayer.py` still reads a 1.21.1 Create jar.
