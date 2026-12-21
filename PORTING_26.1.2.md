@@ -14,7 +14,7 @@ classes and the `slagworks` namespace, and `slagworks` is the required mod. It i
 | Farmer's Delight and add-ons in the dev run | none has a 26.1.2 build on Modrinth yet (2026-12-21) | they do; their Cultivar data is still in, behind its load conditions |
 
 Display Link sources, stress lines on Assayer tooltips and the Chromatic Assayer's recipe are on since 2026-12-21; they
-need Slagworks' branch `port/create-jobs` (or `main` once it is merged). Chromatic compound has no survival recipe in
+need Slagworks' `main`. Chromatic compound has no survival recipe in
 Create 6, so a pack has to add one.
 
 ## Changed
@@ -43,3 +43,9 @@ Create 6, so a pack has to add one.
 - Advancement `background` is now `minecraft:block/x`, not `minecraft:textures/block/x.png`.
 - `BLOCKS.register(name, () -> new X(props))` compiles but crashes: use `registerBlock` / `registerItem` (they set the id).
 - GUI text colours need an alpha (`0xFF404040`); without one the text is invisible.
+
+## Ponder blocks (Catnip workaround)
+
+Catnip 1.0.52+mc26.1.2 bakes Ponder's blocks without passing the level and position to their models, and without block
+tints, so trellises and beds looked empty in scenes and grass was grey. `mixin/client/PonderBlockModelsMixin` fixes both
+(for every mod's scenes). It has `require = 0`; when Catnip fixes this upstream, delete it.

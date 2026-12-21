@@ -9,7 +9,9 @@
     "HarvesterMovementBehaviourMixin",
     "FarmBlockMoistureMixin"
   ],
-  "client": [],
+  "client": [
+    "client.PonderBlockModelsMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
