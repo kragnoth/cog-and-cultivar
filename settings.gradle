@@ -11,6 +11,9 @@ plugins {
 
 rootProject.name = 'cog-and-cultivar'
 
+// -Pindustry=create builds for Create (Creating Minimalism) against its jar instead; see build.gradle.
+if (providers.gradleProperty('industry').getOrElse('slagworks') == 'create') return
+
 // The Create side on 26.1.2 is Slagworks, compiled from its checkout (no jar to copy).
 def slagworks = file(providers.gradleProperty('slagworks_dir').getOrElse('../slagworks'))
 if (!new File(slagworks, 'build.gradle').exists()) {

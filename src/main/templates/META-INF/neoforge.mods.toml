@@ -29,9 +29,9 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
-modId = "slagworks"
+modId = "${industry}"
 type = "required"
-versionRange = "${slagworks_version_range}"
+versionRange = "${industry_version_range}"
 ordering = "AFTER"
 side = "BOTH"
 

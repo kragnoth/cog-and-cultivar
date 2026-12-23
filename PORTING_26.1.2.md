@@ -6,6 +6,19 @@ classes and the `slagworks` namespace, and `slagworks` is the required mod. It i
 (`slagworks_dir` in gradle.properties, default `../slagworks`). No Registrate anywhere. Minecraft 26.1.2, NeoForge
 26.1.2.130, Java 25.
 
+## Two jars: Slagworks and Create
+
+The same sources also build for **Create** on 26.1.2 (Creating Minimalism, 6.0.11 or later):
+
+| Command | Jar |
+|---|---|
+| `./gradlew build` | `build/libs/cultivar-slagworks-26.1.2-<version>.jar` |
+| `./gradlew build -Pindustry=create` | `build/create/libs/cultivar-create-26.1.2-<version>.jar` |
+
+Write everything against Slagworks. For Create, `build.gradle` copies the sources with the package, mod id and the block ids in
+the Ponder structures swapped, and compiles them against the jar named by `create_jar`. `runGameTestServer` and `runClient` take
+`-Pindustry=create` too. A pack needs exactly one of the two jars; both are the mod `cultivar`, with the same ids.
+
 ## Switched off (1.21.1 code kept in `src/disabled/java`, not compiled)
 
 | Feature | Why | Back on when |

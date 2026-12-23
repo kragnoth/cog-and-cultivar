@@ -22,7 +22,48 @@ ext.mod_version = version
 group = mod_group_id
 
 base {
-    archivesName = "${mod_id}-${minecraft_version}"
+    archivesName = "${mod_id}-${industry}-${minecraft_version}"
+}
+
+// One source tree, two jars. The sources are written against Slagworks; for Create (-Pindustry=create) the build makes a copy
+// with Create's package and ids, as Slagworks keeps Create's class and item names. Never edit build/create/generated.
+if (!(industry in ['slagworks', 'create'])) throw new GradleException("industry must be slagworks or create, not ${industry}")
+def forCreate = industry == 'create'
+if (forCreate) {
+    if (!file(create_jar).isFile()) throw new GradleException("No Create jar at ${file(create_jar)} (set create_jar in gradle.properties)")
+    layout.buildDirectory = file('build/create')
+    def text = { String s ->
+        s.replace('com.kragnoth.slagworks', 'com.simibubi.create').replace('com/kragnoth/slagworks', 'com/simibubi/create')
+                .replace('Slagworks', 'Create').replace('slagworks', 'create')
+    }
+    // Structure files are gzipped NBT: a block id there is a two-byte length and the text.
+    def structure = { File f ->
+        byte[] raw = new java.util.zip.GZIPInputStream(new ByteArrayInputStream(f.bytes)).bytes
+        String s = new String(raw, 'ISO-8859-1')
+        String out = s.replaceAll(/(?s)..slagworks:[a-z0-9_\/]+/) { String hit ->
+            String id = hit.substring(2)
+            if ((((int) hit.charAt(0)) << 8 | (int) hit.charAt(1)) != id.length()) return hit
+            id = id.replace('slagworks:', 'create:')
+            "${(char) (id.length() >> 8)}${(char) (id.length() & 255)}${id}".toString()
+        }
+        if (out.contains('slagworks')) throw new GradleException("Slagworks id left in ${f}")
+        if (out != s) f.withOutputStream { o -> new java.util.zip.GZIPOutputStream(o).withStream { it.write(out.getBytes('ISO-8859-1')) } }
+    }
+    def convert = { String name, List<String> from ->
+        def to = file("build/create/generated/${name}")
+        tasks.register("createCopy${name.capitalize()}", Sync) {
+            from.each { d -> it.from(d) }
+            into to
+            eachFile { d ->
+                d.path = text(d.path)
+                if (d.name ==~ /.*\.(java|json|mcmeta|toml|txt)/) d.filter(text)
+            }
+            includeEmptyDirs = false
+            doLast { fileTree(to).matching { include '**/*.nbt' }.each(structure) }
+        }
+    }
+    sourceSets.main.java.srcDirs = [convert('java', ['src/main/java'])]
+    sourceSets.main.resources.srcDirs = [convert('resources', ['src/main/resources', 'src/generated/resources'])]
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -43,6 +84,7 @@ neoForge {
     version = project.neo_version
 
     runs {
+        configureEach { gameDirectory = file(forCreate ? 'run/create' : 'run') }
         client {
             client()
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
@@ -75,11 +117,12 @@ neoForge {
     }
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+if (!forCreate) sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
     // Slagworks, substituted from the included build in settings.gradle: a runtime mod in the game. No Registrate.
-    implementation 'com.kragnoth.slagworks:slagworks'
+    if (forCreate) implementation files(create_jar)
+    else implementation 'com.kragnoth.slagworks:slagworks'
     implementation "net.createmod.catnip:catnip-neoforge:${catnip_version}"
     implementation "net.createmod.ponder:ponder-neoforge:${ponder_version}"
     implementation "dev.engine-room.flywheel:flywheel-neoforge:${flywheel_version}"
@@ -99,7 +142,8 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             neo_version            : neo_version,
             neo_version_range      : neo_version_range,
             loader_version_range   : loader_version_range,
-            slagworks_version_range: slagworks_version_range,
+            industry               : industry,
+            industry_version_range : forCreate ? create_version_range : slagworks_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
@@ -110,7 +154,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     inputs.properties replaceProperties
     expand replaceProperties
     from 'src/main/templates'
-    into 'build/generated/sources/modMetadata'
+    into layout.buildDirectory.dir('generated/sources/modMetadata')
 }
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
