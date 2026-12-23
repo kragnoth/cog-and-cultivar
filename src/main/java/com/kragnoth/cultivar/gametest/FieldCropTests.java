@@ -69,6 +69,39 @@ public final class FieldCropTests {
         h.succeed();
     }
 
+    /** Addon events: planting can start further on, harvesting can add drops. */
+    @CultivarTest
+    public static void playerEvents(GameTestHelper h) {
+        var level = h.getLevel();
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        Holder<Plant> wheat = plant(h, "minecraft:wheat");
+        BlockPos soil = new BlockPos(1, 0, 1);
+        h.setBlock(soil, Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7));
+        h.setBlock(soil.above(), Blocks.AIR);
+        var player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        java.util.function.Consumer<com.kragnoth.cultivar.api.event.CropEvent.Planted> planted = e -> {
+            if (e.getPlayer() == player) e.setStage(e.getStage() + 2);
+        };
+        java.util.function.Consumer<com.kragnoth.cultivar.api.event.CropEvent.Harvested> harvested = e -> {
+            if (e.getPlayer() == player) e.getDrops().add(new ItemStack(net.minecraft.world.item.Items.DIAMOND));
+        };
+        bus.addListener(com.kragnoth.cultivar.api.event.CropEvent.Planted.class, planted);
+        bus.addListener(com.kragnoth.cultivar.api.event.CropEvent.Harvested.class, harvested);
+        try {
+            FieldPlanting.tryPlant(level, h.absolutePos(soil), CultivarSeedItem.of(Genome.base(wheat)), player);
+            FieldCropBlockEntity crop = h.getBlockEntity(soil.above(), FieldCropBlockEntity.class);
+            h.assertTrue(crop.stage() == 2, "starts at stage 2, not " + crop.stage());
+            crop.plant().setStage(wheat.value().matureStage());
+            h.useBlock(soil.above(), player);
+            h.assertTrue(!crop.isMature(), "harvested");
+            h.assertItemEntityPresent(net.minecraft.world.item.Items.DIAMOND, soil.above(), 2);
+        } finally {
+            bus.unregister(planted);
+            bus.unregister(harvested);
+        }
+        h.succeed();
+    }
+
     @CultivarTest
     public static void refusesWrongSoilTallPlantsAndNonSoil(GameTestHelper h) {
         var level = h.getLevel();

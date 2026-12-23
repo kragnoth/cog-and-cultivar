@@ -336,8 +336,11 @@ public class SeedSatchelItem extends Item {
                 BlockPos at = crop.getBlockPos();
                 boolean deployer = ctx.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer || ctx.getPlayer() == null;
                 ItemStack satchel = ctx.getItemInHand();
-                gatherSeeds(crop, level.getRandom(), drop -> Block.popResource(level, at, drop),
+                Genome genome = crop.genome();
+                List<ItemStack> drops = new ArrayList<>();
+                gatherSeeds(crop, level.getRandom(), drops::add,
                         seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
+                com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(ctx.getPlayer(), at, genome, drops).forEach(drop -> Block.popResource(level, at, drop));
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.SUCCESS;
@@ -353,7 +356,9 @@ public class SeedSatchelItem extends Item {
         if (seed.isEmpty()) {
             return InteractionResult.PASS;
         }
-        crop.plant(seed.get().get(CoreModule.GENOME.get()), seed.get());
+        if (crop.plant(seed.get().get(CoreModule.GENOME.get()), seed.get())) {
+            crop.plantedBy(ctx.getPlayer());
+        }
         level.playSound(null, ctx.getClickedPos(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1f, 1f);
         return InteractionResult.CONSUME;
     }
@@ -371,8 +376,11 @@ public class SeedSatchelItem extends Item {
             if (!level.isClientSide()) {
                 BlockPos at = field.get().getBlockPos();
                 boolean deployer = ctx.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer || ctx.getPlayer() == null;
-                gatherSeeds(field.get().plant(), level.getRandom(), drop -> Block.popResource(level, at, drop),
+                Genome genome = field.get().plant().genome();
+                List<ItemStack> drops = new ArrayList<>();
+                gatherSeeds(field.get().plant(), level.getRandom(), drops::add,
                         seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
+                com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(ctx.getPlayer(), at, genome, drops).forEach(drop -> Block.popResource(level, at, drop));
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.SUCCESS;

@@ -63,6 +63,9 @@ public final class GameTests {
         try {
             test.invoke(null, helper);
         } catch (InvocationTargetException e) { // the framework tells assertion failures from crashes by type
+            if (!(e.getCause() instanceof net.minecraft.gametest.framework.GameTestException)) { // the framework hides these
+                com.mojang.logging.LogUtils.getLogger().error("{} crashed", test.getName(), e.getCause());
+            }
             if (e.getCause() instanceof RuntimeException failure) {
                 throw failure;
             }

@@ -344,6 +344,15 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         return true;
     }
 
+    /** Tells addons who planted this, which may give it a head start. Call after planting from an item. */
+    public void plantedBy(net.minecraft.world.entity.player.@org.jspecify.annotations.Nullable Player player) {
+        int start = com.kragnoth.cultivar.api.event.CropEvent.Planted.post(player, getBlockPos(), genome(), stage());
+        if (start != stage()) {
+            plant.setStage(start);
+            clampToSpace();
+        }
+    }
+
     /** Plants at a given stage (transplanting keeps growth). */
     public boolean plant(Genome newGenome, int atStage) {
         if (!plant(newGenome)) {

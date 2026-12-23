@@ -70,7 +70,7 @@ public final class FieldPlanting {
         if (!level.isClientSide()) {
             level.setBlock(target, FieldCropModule.FIELD_CROP.get().defaultBlockState(), Block.UPDATE_ALL);
             if (level.getBlockEntity(target) instanceof FieldCropBlockEntity crop) {
-                crop.plant().set(genome, stage, assayed);
+                crop.plant().set(genome, com.kragnoth.cultivar.api.event.CropEvent.Planted.post(player, target, genome, stage), assayed);
                 crop.plant().clampToSpace();
                 CropInfo.warnAfterPlanting(crop.plant(), player);
             }

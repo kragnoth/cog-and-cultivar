@@ -39,6 +39,7 @@ public final class Knowledge {
         Set<ResourceKey<Plant>> fresh = new HashSet<>(merged);
         fresh.removeAll(current.researched());
         award(player, fresh);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new com.kragnoth.cultivar.api.event.CropEvent.Discovered(player, fresh));
         return merged.size() - before;
     }
 

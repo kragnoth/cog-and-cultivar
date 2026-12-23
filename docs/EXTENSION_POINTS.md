@@ -46,3 +46,6 @@ headline and per-requirement results.
 
 **New plot-style machines**: hold a `PlotTracker<YourBE>` and delegate three methods to it.
 
+
+**Reacting to players** (skills, quests, statistics): listen for `api/event/CropEvent` on the game bus. `Planted` can change the
+starting stage, `Harvested` can change the drops, `Discovered` says which species a player just learned.

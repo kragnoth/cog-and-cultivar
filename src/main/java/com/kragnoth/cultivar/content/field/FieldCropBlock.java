@@ -201,7 +201,10 @@ public class FieldCropBlock extends BaseEntityBlock implements PlantHolder, Bone
             return InteractionResult.PASS;
         }
         if (!level.isClientSide()) {
-            harvestInPlace(level, pos, drop -> popResource(level, pos, drop));
+            com.kragnoth.cultivar.api.genetics.Genome genome = crop.genome();
+            List<ItemStack> drops = new ArrayList<>();
+            harvestInPlace(level, pos, drops::add);
+            com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(player, crop.getBlockPos(), genome, drops).forEach(drop -> popResource(level, pos, drop));
             level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
         }
         return InteractionResult.SUCCESS;

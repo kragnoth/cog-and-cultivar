@@ -268,6 +268,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         Optional<Genome> genome = genomeFor(stack, level);
         if (genome.isPresent() && !state.getValue(CROSS) && !crop.hasPlant()) {
             if (!level.isClientSide() && crop.plant(genome.get(), stack)) {
+                crop.plantedBy(player);
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1f, 1f);
                 CropInfo.warnAfterPlanting(crop.plant(), player);
                 stack.consume(1, player);
@@ -304,7 +305,10 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         }
         if (crop.isMature()) {
             if (!level.isClientSide()) {
-                crop.harvest(drop -> popResource(level, pos, drop));
+                Genome genome = crop.genome();
+                java.util.List<ItemStack> drops = new java.util.ArrayList<>();
+                crop.harvest(drops::add);
+                com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(player, pos, genome, drops).forEach(drop -> popResource(level, pos, drop));
                 level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.SUCCESS;
