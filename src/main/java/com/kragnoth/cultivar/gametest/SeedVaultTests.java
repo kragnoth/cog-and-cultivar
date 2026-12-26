@@ -160,4 +160,17 @@ public final class SeedVaultTests {
         h.assertTrue(h.getBlockEntity(copy, SeedVaultBlockEntity.class).storage.isEmpty(), "a copy of the item restores nothing");
         h.succeed();
     }
+
+    /** A structure, schematic or contraption that turns the vault turns its front and its pipe sides with it. */
+    @CultivarTest
+    public static void turnsWithItsStructure(GameTestHelper h) {
+        var north = VaultModule.VAULT.get().defaultBlockState().setValue(SeedVaultBlock.FACING, net.minecraft.core.Direction.NORTH);
+        var turned = north.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90);
+        h.assertTrue(turned.getValue(SeedVaultBlock.FACING) == net.minecraft.core.Direction.EAST, "a quarter turn faces it east: " + turned);
+        h.assertTrue(SeedVaultBlock.isUnassayedFace(north, net.minecraft.core.Direction.EAST)
+                && SeedVaultBlock.isUnassayedFace(turned, net.minecraft.core.Direction.SOUTH), "its ? side turns too");
+        var mirrored = north.mirror(net.minecraft.world.level.block.Mirror.LEFT_RIGHT);
+        h.assertTrue(mirrored.getValue(SeedVaultBlock.FACING) == net.minecraft.core.Direction.SOUTH, "mirrored front to back: " + mirrored);
+        h.succeed();
+    }
 }
