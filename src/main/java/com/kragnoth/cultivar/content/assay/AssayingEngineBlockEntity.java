@@ -263,7 +263,9 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
             }
         }
         if (level != null) {
-            level.playSound(null, worldPosition, com.kragnoth.slagworks.AllSoundEvents.CONFIRM.get(), SoundSource.BLOCKS, 0.5f, 1f);
+            net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT
+                    .getOptional(net.minecraft.resources.Identifier.fromNamespaceAndPath("slagworks", "confirm"))
+                    .ifPresent(sound -> level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, 0.5f, 1f));
         }
         if (level instanceof ServerLevel server) { // a few green specks as the sprout is read and pulled
             server.sendParticles(ParticleTypes.HAPPY_VILLAGER, worldPosition.getX() + 0.5, worldPosition.getY() + 1.05,
