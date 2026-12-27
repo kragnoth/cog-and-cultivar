@@ -34,7 +34,7 @@ import net.neoforged.neoforge.event.EventHooks;
  * Blocks in {@code #cultivar:sprinkler_ignored} (grass, nylium: bone-mealing them carpets the area) are skipped.
  * Area: ±radius horizontally; 5 blocks below when hanging (nozzle down), else 2 below to 1 above.
  */
-public class SprinklerBlockEntity extends BlockEntity implements com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation {
+public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation {
     public static final int CAPACITY = 1000;
     public static final TagKey<Block> GROWABLES = TagKey.create(Registries.BLOCK, Cultivar.id("sprinkler_growables"));
     public static final TagKey<Block> IGNORED = TagKey.create(Registries.BLOCK, Cultivar.id("sprinkler_ignored"));

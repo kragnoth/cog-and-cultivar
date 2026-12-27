@@ -9,9 +9,9 @@
   "key": {
     "G": "minecraft:glass_pane",
     "F": "minecraft:dirt",
-    "L": "slagworks:cogwheel",
-    "C": "slagworks:andesite_casing",
-    "S": "slagworks:shaft"
+    "L": "create:cogwheel",
+    "C": "create:andesite_casing",
+    "S": "create:shaft"
   },
   "result": {
     "id": "cultivar:assaying_engine",

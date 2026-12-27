@@ -18,8 +18,8 @@ import com.kragnoth.cultivar.core.plot.PlotItemHandler;
 import com.kragnoth.cultivar.core.plot.PlotTracker;
 import com.kragnoth.cultivar.core.transfer.AutomationView;
 import com.kragnoth.cultivar.core.transfer.SlotInventory;
-import com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity;
-import com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -264,7 +264,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
         }
         if (level != null) {
             net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT
-                    .getOptional(net.minecraft.resources.Identifier.fromNamespaceAndPath("slagworks", "confirm"))
+                    .getOptional(net.minecraft.resources.Identifier.fromNamespaceAndPath("create", "confirm"))
                     .ifPresent(sound -> level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, 0.5f, 1f));
         }
         if (level instanceof ServerLevel server) { // a few green specks as the sprout is read and pulled

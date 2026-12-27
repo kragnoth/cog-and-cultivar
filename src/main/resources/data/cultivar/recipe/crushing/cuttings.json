@@ -1,5 +1,5 @@
 {
-  "type": "slagworks:crushing",
+  "type": "create:crushing",
   "ingredients": [
     "cultivar:cutting"
   ],

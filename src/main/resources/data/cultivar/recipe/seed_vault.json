@@ -10,7 +10,7 @@
     "P": "#minecraft:planks",
     "L": "minecraft:paper",
     "C": "minecraft:chest",
-    "B": "slagworks:brass_ingot"
+    "B": "create:brass_ingot"
   },
   "result": {
     "id": "cultivar:seed_vault",

@@ -31,8 +31,8 @@ import net.minecraft.world.phys.BlockHitResult;
  * down (cloche, then trellis, back into stock; plants banked as seeds) and every slot can be pulled. Redstone pauses
  * the plot. Pipes and funnels see the whole connected plot (see {@link BedNetwork}).
  */
-public class PlanterBedBlock extends com.kragnoth.slagworks.content.kinetics.base.KineticBlock
-        implements com.kragnoth.slagworks.foundation.block.IBE<PlanterBedBlockEntity>, com.kragnoth.slagworks.content.kinetics.simpleRelays.ICogWheel, SoilHost {
+public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.KineticBlock
+        implements com.simibubi.create.foundation.block.IBE<PlanterBedBlockEntity>, com.simibubi.create.content.kinetics.simpleRelays.ICogWheel, SoilHost {
 
     public PlanterBedBlock(Properties properties) {
         super(properties);

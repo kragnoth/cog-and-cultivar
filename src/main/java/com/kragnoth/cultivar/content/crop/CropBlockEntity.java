@@ -6,7 +6,7 @@ import net.minecraft.world.level.BlockGetter;
 import com.kragnoth.cultivar.api.soil.SoilLevels;
 
 import com.kragnoth.cultivar.Cultivar;
-import com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import net.minecraft.network.chat.Component;
 import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.condition.GrowthCondition;

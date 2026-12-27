@@ -3,6 +3,6 @@
   "values": [
     "minecraft:magma_block",
     "#minecraft:campfires",
-    "slagworks:blaze_burner"
+    "create:blaze_burner"
   ]
 }

@@ -6,8 +6,8 @@
     "ACA"
   ],
   "key": {
-    "A": "slagworks:andesite_alloy",
-    "C": "slagworks:andesite_casing"
+    "A": "create:andesite_alloy",
+    "C": "create:andesite_casing"
   },
   "result": {
     "id": "cultivar:planter_bed",

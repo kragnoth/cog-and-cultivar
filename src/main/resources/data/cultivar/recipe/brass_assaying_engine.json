@@ -7,8 +7,8 @@
   ],
   "key": {
     "T": "cultivar:timber_trellis",
-    "E": "slagworks:electron_tube",
-    "B": "slagworks:brass_casing",
+    "E": "create:electron_tube",
+    "B": "create:brass_casing",
     "A": "cultivar:assaying_engine"
   },
   "result": {

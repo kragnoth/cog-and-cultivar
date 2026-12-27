@@ -16,8 +16,8 @@ import net.minecraft.world.phys.BlockHitResult;
  * Trial Bed. Right-click with seeds or a Ledger to load the plot; sneak with an empty hand takes the Ledger back. It sets
  * up its own trellises. Needs rotation (cogwheel beside it or shaft below); redstone pauses the plot.
  */
-public class TrialBedBlock extends com.kragnoth.slagworks.content.kinetics.base.KineticBlock
-        implements com.kragnoth.slagworks.foundation.block.IBE<TrialBedBlockEntity>, com.kragnoth.slagworks.content.kinetics.simpleRelays.ICogWheel,
+public class TrialBedBlock extends com.simibubi.create.content.kinetics.base.KineticBlock
+        implements com.simibubi.create.foundation.block.IBE<TrialBedBlockEntity>, com.simibubi.create.content.kinetics.simpleRelays.ICogWheel,
         com.kragnoth.cultivar.api.soil.SoilHost {
 
     public TrialBedBlock(Properties properties) {

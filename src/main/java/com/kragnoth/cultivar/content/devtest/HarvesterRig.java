@@ -8,7 +8,7 @@ import com.kragnoth.cultivar.content.crop.CropModule;
 import com.kragnoth.cultivar.content.crop.plant.PlantCore;
 import com.kragnoth.cultivar.content.field.FieldCropBlockEntity;
 import com.kragnoth.cultivar.content.field.FieldCropModule;
-import com.kragnoth.slagworks.content.contraptions.glue.SuperGlueEntity;
+import com.simibubi.create.content.contraptions.glue.SuperGlueEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -61,7 +61,7 @@ final class HarvesterRig {
     private HarvesterRig() {}
 
     private static BlockState create(String id) {
-        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("slagworks", id)).defaultBlockState();
+        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("create", id)).defaultBlockState();
     }
 
     static int build(CommandSourceStack source) {

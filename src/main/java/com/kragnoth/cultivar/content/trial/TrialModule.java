@@ -42,7 +42,7 @@ public final class TrialModule implements CultivarModule {
     @Override
     public void onConstruct(IEventBus modBus, ModContainer container) {
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(() ->
-                com.kragnoth.slagworks.api.stress.BlockStressValues.IMPACTS.register(TRIAL_BED.get(), () ->
+                com.simibubi.create.api.stress.BlockStressValues.IMPACTS.register(TRIAL_BED.get(), () ->
                         com.kragnoth.cultivar.core.config.CultivarServerConfig.SPEC.isLoaded()
                                 ? com.kragnoth.cultivar.core.config.CultivarServerConfig.TRIAL_STRESS.get() : 3.0)));
         BLOCKS.register(modBus);

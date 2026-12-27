@@ -1,17 +1,17 @@
 package com.kragnoth.cultivar.client.ponder;
 
-import com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity;
-import com.kragnoth.slagworks.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
-import com.kragnoth.slagworks.content.logistics.funnel.FunnelBlockEntity;
-import com.kragnoth.slagworks.foundation.blockEntity.SmartBlockEntity;
-import com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.belt.behaviour.DirectBeltInputBehaviour;
+import com.simibubi.create.content.logistics.funnel.FunnelBlockEntity;
+import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.createmod.ponder.api.client.scene.SceneBuilder;
 import net.createmod.ponder.api.client.scene.Selection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 
-/** The few machine instructions the scenes need; Slagworks has no counterpart to Create's CreateSceneBuilder. */
+/** The few machine instructions the scenes need; kept independent of Create's own CreateSceneBuilder. */
 final class KineticScenes {
     private KineticScenes() {}
 

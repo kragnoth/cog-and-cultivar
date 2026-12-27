@@ -3,7 +3,7 @@ package com.kragnoth.cultivar.content.assay;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.core.module.CultivarModule;
-import com.kragnoth.slagworks.api.stress.BlockStressValues;
+import com.simibubi.create.api.stress.BlockStressValues;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;

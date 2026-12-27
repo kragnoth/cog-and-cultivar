@@ -37,7 +37,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * seeds, harvests a mature crop into the plot's outputs (produce only; seeds come from the Seed Satchel), and,
  * with water, gives the crop extra growth ticks and +1 humidity; it occasionally spends a fertilizer.
  */
-public class PlanterBedBlockEntity extends com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity {
+public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.base.KineticBlockEntity {
     /** Seed stock (4 slots, best kept), fertilizer, trellis and cloche supply, 9 outputs. */
     public static final int SEEDS = 0, SEED_SLOTS = 4, FERTILIZER = 4, TRELLIS = 5, CLOCHE = 6, OUT_START = 7, SLOTS = 16;
     public static final int CAPACITY = 4000;
@@ -87,7 +87,7 @@ public class PlanterBedBlockEntity extends com.kragnoth.slagworks.content.kineti
     private final PlotTracker<PlanterBedBlockEntity> tracker =
             new PlotTracker<>(this, PlanterBedBlockEntity.class, BedNetwork.MAX_BEDS, b -> b.tracker);
     /** The plot's mode (Create value box, plot-wide; every bed of the plot holds the same value). */
-    private com.kragnoth.slagworks.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<BedMode> mode;
+    private com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<BedMode> mode;
     /** This bed's trellis is a grafting frame the bed keeps re-arming (set when it sees a cross above). */
     private boolean breeding;
 
@@ -96,10 +96,10 @@ public class PlanterBedBlockEntity extends com.kragnoth.slagworks.content.kineti
     }
 
     @Override
-    public void addBehaviours(List<com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {
-        mode = new com.kragnoth.slagworks.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<>(BedMode.class,
+    public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {
+        mode = new com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollOptionBehaviour<>(BedMode.class,
                 Component.translatable("cultivar.bed.mode"), this,
-                new com.kragnoth.slagworks.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform((state, d) -> d.getAxis().isHorizontal()));
+                new com.simibubi.create.foundation.blockEntity.behaviour.CenteredSideValueBoxTransform((state, d) -> d.getAxis().isHorizontal()));
         mode.requiresWrench();
         mode.withCallback(i -> setPlotMode(BedMode.values()[Math.clamp(i, 0, BedMode.values().length - 1)]));
         behaviours.add(mode);

@@ -6,8 +6,8 @@
     "SCS"
   ],
   "key": {
-    "S": "slagworks:brass_sheet",
-    "C": "slagworks:brass_casing"
+    "S": "create:brass_sheet",
+    "C": "create:brass_casing"
   },
   "result": {
     "id": "cultivar:trial_bed",

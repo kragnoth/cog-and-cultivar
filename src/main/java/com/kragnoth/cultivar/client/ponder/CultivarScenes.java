@@ -621,7 +621,7 @@ public final class CultivarScenes {
         scene.idle(100);
 
         scene.overlay().showControls(util.vector().topOf(corner), Pointing.DOWN, 40).rightClick()
-                .withItem(new ItemStack(com.kragnoth.slagworks.AllItems.WRENCH.get()));
+                .withItem(new ItemStack(com.simibubi.create.AllItems.WRENCH.get()));
         scene.idle(10);
         scene.overlay().showText(100).text("Sneak-right-click with an empty hand to take outputs, then stock, then soil. Holding a wrench, click the box on a bed's side to pick the plot's mode: Harvest, Breed or Dismantle. Redstone pauses it.")
                 .pointAt(util.vector().topOf(corner)).placeNearTarget().attachKeyFrame();

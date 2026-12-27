@@ -1,8 +1,8 @@
 # Cog & Cultivar
 
-> **Branch `mc26.1.2`:** the 26.1.2 port, running on Slagworks instead of Create. See `PORTING_26.1.2.md`; the released 1.21.1 mod is on `main`.
+> `main` is the Minecraft 26.1.2 version, see `PORTING_26.1.2.md`. The 1.21.1 version is on the branch `1.21.1`.
 
-A NeoForge 1.21.1 crop-genetics and breeding mod for steampunk/dieselpunk worlds, with deep Create 6 integration. A clean-room reimplementation inspired by AgriCraft's mechanics.
+A NeoForge 26.1.2 crop-genetics and breeding mod for steampunk/dieselpunk worlds, with deep Create 6 integration. A clean-room reimplementation inspired by AgriCraft's mechanics.
 
 - Design spec: [`docs/design-spec.md`](docs/design-spec.md)
 - Palette: [`docs/palette_swatches.png`](docs/palette_swatches.png)
@@ -10,10 +10,10 @@ A NeoForge 1.21.1 crop-genetics and breeding mod for steampunk/dieselpunk worlds
 | | |
 |---|---|
 | Mod id | `cultivar` |
-| Minecraft | 1.21.1 |
-| NeoForge | 21.1.219 |
-| Create | 6.0.10 (Ponder 1.0.82, Flywheel 1.0.6) |
-| Java | 21 |
+| Minecraft | 26.1.2 |
+| NeoForge | 26.1.2.130 |
+| Create | Create Reforged 6.0.11 or later |
+| Java | 25 |
 
 ## For pack makers
 
@@ -37,6 +37,8 @@ It defaults to the vanilla 1.21.1 client jar in the Gradle cache (`--vanilla <ja
 Excalibur-derived art (everything under `resourcepacks/excalibur_style`) is not covered by the MIT license.
 
 ## Building
+
+Needs the Create Reforged jar: build it in a `create-reforged` checkout beside this one, or pass `-Pcreate_jar=<jar or folder>`.
 
 ```fish
 ./gradlew build          # jar in build/libs/

@@ -1,11 +1,11 @@
 package com.kragnoth.cultivar.content.assay;
 
 import com.kragnoth.cultivar.content.ledger.LedgerItem;
-import com.kragnoth.slagworks.content.kinetics.base.KineticBlock;
-import com.kragnoth.slagworks.content.kinetics.simpleRelays.ICogWheel;
+import com.simibubi.create.content.kinetics.base.KineticBlock;
+import com.simibubi.create.content.kinetics.simpleRelays.ICogWheel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import com.kragnoth.slagworks.foundation.block.IBE;
+import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;

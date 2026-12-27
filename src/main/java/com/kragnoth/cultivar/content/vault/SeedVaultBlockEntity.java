@@ -34,7 +34,7 @@ import java.util.List;
  * block: its update tag carries only a summary (totals and the {@link #LABELS} most-stocked species, for the drawer
  * labels on its front). Open screens get pages of data through {@link VaultMenu}'s payloads instead.
  */
-public class SeedVaultBlockEntity extends BlockEntity implements com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation {
+public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation {
     /** Drawer labels on the front: 3 x 3 per half. */
     public static final int LABELS = 18;
 

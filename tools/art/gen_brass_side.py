@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """block/assayer/brass_side.png: the Assayers' and Trial Bed's side in brass, from andesite_side.png on the brass ramp.
 
-Slagworks has no Mechanical Crafter yet, so the crafter side texture the brass models used on 1.21.1 isn't there.
+Stands in for the crafter side texture the brass models used on 1.21.1.
 Usage: python3 tools/art/gen_brass_side.py [textures dir]
 """
 import pathlib

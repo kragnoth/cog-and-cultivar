@@ -36,7 +36,7 @@ import java.util.Map;
  * own textures, so it matches the pack and any Create resource pack. While it has water it adds random ticks and occasional bone-meal pulses to growables
  * around it and keeps farmland moist. See {@link SprinklerBlockEntity}.
  */
-public class SprinklerBlock extends BaseEntityBlock implements com.kragnoth.slagworks.content.equipment.wrench.IWrenchable {
+public class SprinklerBlock extends BaseEntityBlock implements com.simibubi.create.content.equipment.wrench.IWrenchable {
     public static final MapCodec<SprinklerBlock> CODEC = simpleCodec(SprinklerBlock::new);
     public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");

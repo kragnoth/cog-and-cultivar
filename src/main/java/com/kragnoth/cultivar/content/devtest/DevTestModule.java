@@ -81,7 +81,7 @@ public final class DevTestModule implements CultivarModule {
         line(s, "/give @s cultivar:trial_bed", "Ponder: hover a Cultivar item, hold W; scenes play without errors");
         line(s, "/time set midnight", "Shade/Lamp Cloche: Jade shows the light the crop reads; lamp glows at night");
         line(s, "/give @s cultivar:agricultural_lime 16", "Conditioner: use on soil or trellis; dusting appears, puffs, Jade 'Amended' line");
-        line(s, "/give @s slagworks:goggles", "Goggles on a crop: stats only once assayed; soil, light and amendment lines");
+        line(s, "/give @s create:goggles", "Goggles on a crop: stats only once assayed; soil, light and amendment lines");
         line(s, "/test cultivarharvester", "Harvester stations, every plant: produce lands in the arm barrels; regrow for another pass");
         line(s, "/test cultivar planterbeds", "Producer, breeder, trial and assayer setups, small + large, fed by chest/hopper, piped water; run on their own");
         return 1;

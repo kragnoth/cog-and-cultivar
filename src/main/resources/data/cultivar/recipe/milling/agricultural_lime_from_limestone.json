@@ -1,7 +1,7 @@
 {
-  "type": "slagworks:milling",
+  "type": "create:milling",
   "ingredients": [
-    "slagworks:limestone"
+    "create:limestone"
   ],
   "processing_time": 100,
   "results": [

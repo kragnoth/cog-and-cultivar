@@ -1,6 +1,7 @@
 name: Build
 
-# Manual only on mc26.1.2: the build needs the private Slagworks repo next to this one (secret SLAGWORKS_TOKEN).
+# Manual only while create-reforged-public is private: the build needs its source. Once it is public, use
+# "on: [push, pull_request, workflow_dispatch]".
 on: workflow_dispatch
 
 concurrency:
@@ -9,7 +10,7 @@ concurrency:
 
 jobs:
   build:
-    name: Slagworks (26.1.2)
+    name: Create Reforged (26.1.2)
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -21,14 +22,17 @@ jobs:
           path: cog-and-cultivar
       - uses: actions/checkout@v5
         with:
-          repository: kragnoth/slagworks
-          token: ${{ secrets.SLAGWORKS_TOKEN }}
-          path: slagworks
+          repository: kragnoth/create-reforged-public
+          path: create-reforged
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v5
+
+      - name: Create Reforged jar
+        run: ./gradlew jar --no-daemon
+        working-directory: create-reforged
 
       - name: Build and checks (includes client/server sidedness guard)
         run: ./gradlew build --no-daemon

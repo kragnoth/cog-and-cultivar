@@ -203,7 +203,7 @@ final class MachineRigs {
     }
 
     private static BlockState create(String id) {
-        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("slagworks", id)).defaultBlockState();
+        return BuiltInRegistries.BLOCK.getValue(Identifier.fromNamespaceAndPath("create", id)).defaultBlockState();
     }
 
     /** A Planter Bed with farmland, primed with a little stock; a grafting frame on top makes it a breeder. */

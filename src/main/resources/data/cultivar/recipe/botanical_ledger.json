@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     "minecraft:book",
-    "slagworks:brass_nugget",
+    "create:brass_nugget",
     "minecraft:wheat_seeds"
   ],
   "result": {

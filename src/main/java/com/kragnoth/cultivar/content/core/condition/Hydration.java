@@ -15,7 +15,7 @@ import net.minecraft.core.registries.Registries;
 import com.kragnoth.cultivar.Cultivar;
 import com.kragnoth.cultivar.api.environment.CultivarEnvironment;
 import com.kragnoth.cultivar.api.environment.HumidityModifier;
-import com.kragnoth.slagworks.content.processing.burner.BlazeBurnerBlock;
+import com.simibubi.create.content.processing.burner.BlazeBurnerBlock;
 
 /**
  * Effective soil humidity: the soil's datapack value,

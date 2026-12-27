@@ -3,7 +3,7 @@
   "category": "equipment",
   "ingredients": [
     "cultivar:bell_cloche",
-    "slagworks:electron_tube",
+    "create:electron_tube",
     "minecraft:glowstone_dust"
   ],
   "result": {

@@ -2,11 +2,11 @@
  "parent": "block/block",
  "render_type": "minecraft:cutout",
  "textures": {
-  "casing": "slagworks:block/andesite_casing",
+  "casing": "create:block/andesite_casing",
   "side": "cultivar:block/assayer/andesite_side",
   "floor": "cultivar:block/bed_soil",
-  "bottom": "slagworks:block/smooth_dark_log_top",
-  "particle": "slagworks:block/andesite_casing"
+  "bottom": "create:block/smooth_dark_log_top",
+  "particle": "create:block/andesite_casing"
  },
  "elements": [
   {

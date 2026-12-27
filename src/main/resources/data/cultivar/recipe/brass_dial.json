@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "slagworks:brass_sheet",
-    "slagworks:cogwheel",
+    "create:brass_sheet",
+    "create:cogwheel",
     "minecraft:glass_pane"
   ],
   "result": {

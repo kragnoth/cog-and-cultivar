@@ -1,5 +1,5 @@
 {
-  "type": "slagworks:mixing",
+  "type": "create:mixing",
   "ingredients": [
     "minecraft:dirt",
     "minecraft:bone_meal",

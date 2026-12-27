@@ -9,7 +9,7 @@ import com.kragnoth.cultivar.content.crop.plant.PlantCore;
 import com.kragnoth.cultivar.content.crop.tick.CropTickContext;
 import com.kragnoth.cultivar.content.crop.tick.CropTickPhases;
 import com.kragnoth.cultivar.api.influence.InfluenceEffects;
-import com.kragnoth.slagworks.api.equipment.goggles.IHaveGoggleInformation;
+import com.simibubi.create.api.equipment.goggles.IHaveGoggleInformation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;

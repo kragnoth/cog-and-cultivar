@@ -47,7 +47,7 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
  * recipe shows there), and spends one seed of each parent. Inputs: seeds and a Ledger. Output: the Ledger.
  * Only the plot's leader (lowest position) keeps the timer.
  */
-public class TrialBedBlockEntity extends com.kragnoth.slagworks.content.kinetics.base.KineticBlockEntity {
+public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.base.KineticBlockEntity {
     public static final int SEED_SLOTS = 2, LEDGER = 2, SLOTS = 3;
     public static final int MAX_BEDS = 128;
 
@@ -88,7 +88,7 @@ public class TrialBedBlockEntity extends com.kragnoth.slagworks.content.kinetics
     }
 
     @Override
-    public void addBehaviours(List<com.kragnoth.slagworks.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {}
+    public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {}
 
     @Override
     public void tick() {

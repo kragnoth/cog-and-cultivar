@@ -1,23 +1,8 @@
-# Cog & Cultivar on 26.1.2 (branch `mc26.1.2`)
+# Cog & Cultivar on 26.1.2
 
-Ported from `main` (1.21.1, Create 6.0.10) with creating-minamalism's modkit (`convert`, `resfix`, rules), then by hand.
-The Create side is **Slagworks**: `compat/create`, the machines, goggles, Ponder and recipes use `com.kragnoth.slagworks`
-classes and the `slagworks` namespace, and `slagworks` is the required mod. It is built from a checkout next to this one
-(`slagworks_dir` in gradle.properties, default `../slagworks`). No Registrate anywhere. Minecraft 26.1.2, NeoForge
-26.1.2.130, Java 25.
-
-## Two jars: Slagworks and Create
-
-The same sources also build for **Create** on 26.1.2 (Creating Minimalism, 6.0.11 or later):
-
-| Command | Jar |
-|---|---|
-| `./gradlew build` | `build/libs/cultivar-slagworks-26.1.2-<version>.jar` |
-| `./gradlew build -Pindustry=create` | `build/create/libs/cultivar-create-26.1.2-<version>.jar` |
-
-Write everything against Slagworks. For Create, `build.gradle` copies the sources with the package, mod id and the block ids in
-the Ponder structures swapped, and compiles them against the jar named by `create_jar`. `runGameTestServer` and `runClient` take
-`-Pindustry=create` too. A pack needs exactly one of the two jars; both are the mod `cultivar`, with the same ids.
+Ported from the 1.21.1 version (branch `1.21.1`, Create 6.0.10). It needs Create Reforged, Create's port to 26.1.2 (6.0.11 or
+later), and builds against its jar: `create_jar` in gradle.properties, or `-Pcreate_jar=<jar or folder>`. No Registrate anywhere.
+Minecraft 26.1.2, NeoForge 26.1.2.130, Java 25.
 
 ## Switched off (1.21.1 code kept in `src/disabled/java`, not compiled)
 
@@ -26,8 +11,7 @@ the Ponder structures swapped, and compiles them against the jar named by `creat
 | `SceneShooter` (dev screenshot harness) | dev tool, needs the new world-creation API | wanted again |
 | Farmer's Delight and add-ons in the dev run | none has a 26.1.2 build on Modrinth yet (2026-12-21) | they do; their Cultivar data is still in, behind its load conditions |
 
-Display Link sources, stress lines on Assayer tooltips and the Chromatic Assayer's recipe are on since 2026-12-21; they
-need Slagworks' `main`. Chromatic compound has no survival recipe in
+Display Link sources, stress lines on Assayer tooltips and the Chromatic Assayer's recipe are on since 2026-12-21. Chromatic compound has no survival recipe in
 Create 6, so a pack has to add one.
 
 ## Changed
@@ -42,13 +26,12 @@ Create 6, so a pack has to add one.
   `DelegateBlockStateModel`s); Assayer, beds and vault labels use extract -> render state -> submit.
 - **Item models**: `assets/cultivar/items/*.json`; the seed tint is the `cultivar:seed` tint source, the spade's sprout
   and the satchel's dial are `has_component` conditions.
-- **Sounds**: Slagworks lacks Create's spouting sound; the Sprinkler uses a vanilla splash, the Assayer
-  Slagworks' `confirm`.
+- **Sounds**: the Sprinkler uses a vanilla splash, the Assayer Create's `confirm`.
 - **Art**: `block/assayer/brass_side` (`tools/art/gen_brass_side.py`) stands in for Create's crafter side texture.
   `tools/art/gen_assayer.py` still reads a 1.21.1 Create jar.
 - **Game tests**: 26.1 reads tests from data. Mark a method `@CultivarTest`, list its class in `GameTests`, then run
   `python3 tools/data/gen_game_tests.py`. `/test cultivar` still works in a normal game.
-- CI is manual only on this branch: it would need read access to the private Slagworks repo.
+- CI is manual only while the Create Reforged source is private; see `.github/workflows/build.yml`.
 
 ## Traps the tools didn't catch
 
