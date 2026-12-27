@@ -17,7 +17,7 @@ def ramp(path, n=6):
     return [tuple(sum(c[j] for c in px[i * k // n:(i + 1) * k // n]) // max(1, len(px[i * k // n:(i + 1) * k // n])) for j in range(3)) + (255,) for i in range(n)]
 
 WOOD = ramp(f'{EXC}/block/spruce_planks.png')
-IRON = ramp(f'{EXC}/block/anvil.png')          # wrought iron reads near-black, like Joe's reference
+IRON = ramp(f'{EXC}/block/anvil.png')          # wrought iron reads near-black, like the reference picture
 RUST = [(0x5a, 0x2a, 0x1a, 255), (0x7a, 0x3a, 0x20, 255), (0x9a, 0x4e, 0x28, 255), (0xb8, 0x66, 0x34, 255), (0xd0, 0x82, 0x48, 255), (0xe4, 0xa0, 0x60, 255)]
 
 def canvas():
