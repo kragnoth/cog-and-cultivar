@@ -2,7 +2,7 @@
   "parent_a": "minecraft:torchflower",
   "parent_b": "minecraft:sugar_cane",
   "child": "minecraft:pitcher_plant",
-  "chance": 0.1,
+  "chance": 0.15,
   "conditions": [
     {
       "type": "cultivar:humidity",

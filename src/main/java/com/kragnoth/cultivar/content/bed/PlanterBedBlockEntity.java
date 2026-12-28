@@ -241,7 +241,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
 
     /**
      * Server work, driven by rotation like a Create machine: no rotation (or overstressed), no work and no water use.
-     * Speed scales with RPM; 32 RPM matches the configured cycle.
+     * Speed scales with RPM ({@link #workSpeed}); 32 RPM matches the configured cycle.
      */
     void serverTick() {
         if (!(level instanceof ServerLevel server)) {
@@ -260,12 +260,18 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             ticksSinceDrain = 0;
             tank.drain(1, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
         }
-        cycleProgress += rpm / 32f;
+        cycleProgress += (float) workSpeed(rpm, rpm > 32 && plotMode() == BedMode.BREED);
         if (cycleProgress < CultivarServerConfig.BED_CYCLE.get()) {
             return;
         }
         cycleProgress = 0;
         work(server, watered);
+    }
+
+    /** Work speed next to 32 RPM. Growing crops gains from RPM in full; breeding above 32 RPM gains less and less. */
+    public static double workSpeed(float rpm, boolean breeding) {
+        double speed = rpm / 32.0;
+        return breeding && speed > 1 ? Math.pow(speed, CultivarServerConfig.BED_BREED_SPEED_CURVE.get()) : speed;
     }
 
     /**
@@ -423,8 +429,9 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             List<ItemStack> drops = new ArrayList<>();
             crop.harvest(drops::add);
             drops.forEach(d -> output(server, above, d));
-            if (random.nextDouble() < com.kragnoth.cultivar.content.tools.SeedSatchelItem.seedChance(before) && stockHasRoom()) {
-                offerSeed(beforeSeed);
+            int seeds = com.kragnoth.cultivar.content.tools.SeedSatchelItem.rollSeeds(before, false, random);
+            for (int i = 0; i < seeds && stockHasRoom(); i++) {
+                offerSeed(beforeSeed.copy());
             }
             // Upgrade: a better seed of the same species replaces this plant.
             bestSeed(before).ifPresent(slot -> {

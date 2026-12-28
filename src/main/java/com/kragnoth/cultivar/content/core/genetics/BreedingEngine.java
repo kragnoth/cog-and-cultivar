@@ -136,18 +136,18 @@ public final class BreedingEngine {
     }
 
     /**
-     * Stat drift. With chance {@code 0.25 + 0.2 * m / max} (27 % at mutativity 1, 45 % at 10) the allele moves one
-     * step. It moves up with chance {@code 0.75 - 0.05 * (allele - 1) + 0.2 * (m - 1) / max}, clamped to 20-90 %:
+     * Stat drift. With chance {@code 0.3 + 0.2 * m / max} (32 % at mutativity 1, 50 % at 10) the allele moves one
+     * step. It moves up with chance {@code 0.75 - 0.04 * (allele - 1) + 0.2 * (m - 1) / max}, clamped to 20-90 %:
      * low stats climb easily, the last steps to the top are the hard ones, and Vigour helps without snowballing.
      * Breeding a line to all-max takes about a day of play on one frame (fewer hours with several).
      */
     public static int drift(ResourceKey<Stat> stat, int allele, int mutativity, RandomSource random) {
         int max = Genetics.max(stat);
         int m = Math.max(0, Math.min(max, mutativity));
-        if (random.nextDouble() >= 0.25 + 0.2 * m / max) {
+        if (random.nextDouble() >= 0.3 + 0.2 * m / max) {
             return allele;
         }
-        double up = Math.clamp(0.75 - 0.05 * (allele - 1) + 0.2 * (m - 1) / max, 0.2, 0.9);
+        double up = Math.clamp(0.75 - 0.04 * (allele - 1) + 0.2 * (m - 1) / max, 0.2, 0.9);
         return Genetics.clamp(stat, allele + (random.nextDouble() < up ? 1 : -1));
     }
 }

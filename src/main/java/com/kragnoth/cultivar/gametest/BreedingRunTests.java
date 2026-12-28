@@ -330,12 +330,12 @@ public final class BreedingRunTests {
     /** A 3x3 of watered Planter Beds in Breed mode, from four plain seeds, at 32 and 256 RPM. */
     @GameTest(template = "empty", timeoutTicks = 400, batch = "breeding_run")
     public static void planterBedsTakeALineToTheTop(GameTestHelper h) {
-        double slow = byBeds(h, 1), fast = byBeds(h, 8);
+        double slow = byBeds(h, 32), fast = byBeds(h, 256);
         h.assertTrue(slow < 60 && fast < slow, "beds reach all 10: " + slow + " h at 32 RPM, " + fast + " h at 256 RPM");
         h.succeed();
     }
 
-    private static double byBeds(GameTestHelper h, int speed) {
+    private static double byBeds(GameTestHelper h, int rpm) {
         var level = h.getLevel();
         List<Double> half = new ArrayList<>(), full = new ArrayList<>();
         for (int run = 0; run < 5; run++) {
@@ -353,7 +353,7 @@ public final class BreedingRunTests {
             beds.getFirst().inventory.setStackInSlot(PlanterBedBlockEntity.SEEDS, CultivarSeedItem.of(Genome.base(wheat(h))).copyWithCount(8));
             double halfAt = -1;
             int cycles = 0;
-            int cyclesPerTick = CYCLES * speed;
+            int cyclesPerTick = (int) Math.round(CYCLES * PlanterBedBlockEntity.workSpeed(rpm, true));
             int best = 1;
             while (best < 10 && cycles < 4000 * cyclesPerTick) {
                 cycles++;
@@ -376,7 +376,7 @@ public final class BreedingRunTests {
             half.add(halfAt);
             full.add(cycles * MINUTES / 60 / cyclesPerTick);
         }
-        report("3x3 Planter Beds at %d RPM: all stats 5 in %.1f h, all 10 in %.1f h (median of 5; real hours)", 32 * speed, median(half), median(full));
+        report("3x3 Planter Beds at %d RPM: all stats 5 in %.1f h, all 10 in %.1f h (median of 5; real hours)", rpm, median(half), median(full));
         return median(full);
     }
 }

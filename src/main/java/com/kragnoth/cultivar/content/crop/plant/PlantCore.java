@@ -336,7 +336,7 @@ public final class PlantCore {
         host.changed();
     }
 
-    /** Picks a ripe weed. Alone on its trellis it grows again from the start; beside a plant it is gone. */
+    /** Picks a ripe weed. Alone on its trellis it grows again from the start (slowly: {@code weedTrellisSpeed}); beside a plant it is gone. */
     public boolean pickWeed(Consumer<ItemStack> drops) {
         if (!hasRipeWeed() || host.level() == null) {
             return false;
@@ -408,7 +408,8 @@ public final class PlantCore {
             if (w.lethal() && stage > 0 && random.nextInt(4) == 0) {
                 setStage(stage - 1);
             }
-        } else if (random.nextDouble() < w.growthChance() * soil().map(Soil::growthModifier).orElse(0f)) {
+        } else if (random.nextDouble() < w.growthChance() * soil().map(Soil::growthModifier).orElse(0f)
+                * (hasPlant() ? 1 : CultivarServerConfig.WEED_TRELLIS_SPEED.get())) {
             setWeed(weed, weedStage + 1);
         }
     }
@@ -492,7 +493,7 @@ public final class PlantCore {
         }
     }
 
-    /** What breaking the holder gives back: the seed, plus a harvest if mature (like breaking ripe wheat). */
+    /** What breaking the holder gives back: the seed, plus a harvest and spare seeds if mature (like breaking ripe wheat). */
     public void collectBreakDrops(Consumer<ItemStack> drops) {
         Level level = host.level();
         if (hasRipeWeed() && level != null) {
@@ -502,6 +503,11 @@ public final class PlantCore {
             drops.accept(seedStack());
             if (isMature()) {
                 rollProducts(drops, level.random);
+                int spare = CultivarServerConfig.HAND_HARVEST_SEEDS.get()
+                        ? com.kragnoth.cultivar.content.tools.SeedSatchelItem.rollSeeds(genome, true, level.random) : 0;
+                if (spare > 0) {
+                    drops.accept(seedStack().copyWithCount(spare));
+                }
             }
         }
     }

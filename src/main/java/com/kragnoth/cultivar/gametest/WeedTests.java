@@ -175,12 +175,24 @@ public final class WeedTests {
         h.succeed();
     }
 
-    /** Right-click harvest gives the crop and a seed; a satchel in either hand takes the seed. */
+    /** Right-click harvest gives the crop and vanilla-like seeds, by Strength; a satchel in either hand takes them. */
     @GameTest(template = "empty")
     public static void handHarvestGivesSeeds(GameTestHelper h) {
         int ripe = wheat(h).value().matureStage();
         BlockPos a = new BlockPos(1, 1, 1), b = new BlockPos(4, 1, 1), c = new BlockPos(1, 1, 5);
+        var stats = new java.util.HashMap<>(Genome.base(wheat(h)).stats());
+        var strength = com.kragnoth.cultivar.content.core.CoreModule.STRENGTH.getKey();
+        stats.put(strength, new com.kragnoth.cultivar.api.genetics.AllelePair(3, 3));
+        Genome average = new Genome(wheat(h), stats);
+        stats.put(strength, new com.kragnoth.cultivar.api.genetics.AllelePair(10, 10));
+        Genome strong = new Genome(wheat(h), stats);
+        int seeds = 0;
+        for (int i = 0; i < 10_000; i++) {
+            seeds += SeedSatchelItem.rollSeeds(average, true, h.getLevel().getRandom());
+        }
+        h.assertTrue(Math.abs(seeds / 10_000.0 - 1.714) < 0.05, "Strength 3 gives vanilla's 1.7 spare seeds, got " + seeds / 10_000.0);
         FieldCropBlockEntity field = field(h, a, ripe);
+        field.plant().set(strong, ripe, true);
         Player player = h.makeMockPlayer(GameType.SURVIVAL);
         click(h, player, a);
         h.assertTrue(field.plant().hasPlant() && !field.isMature(), "harvested and still planted");
@@ -190,16 +202,22 @@ public final class WeedTests {
         ItemStack satchel = new ItemStack(ToolsModule.SEED_SATCHEL.get());
         player.setItemInHand(InteractionHand.OFF_HAND, satchel);
         CropBlockEntity crop = trellis(h, b);
-        crop.plant(Genome.base(wheat(h)), ripe);
+        crop.plant(strong, ripe);
         click(h, player, b);
-        h.assertTrue(SeedSatchelItem.entries(satchel).size() == 1, "the offhand satchel took the seed");
+        h.assertTrue(satchel.get(ToolsModule.SATCHEL_CONTENTS.get()).total() == 3, "the offhand satchel took all three seeds");
         h.assertItemEntityNotPresent(com.kragnoth.cultivar.content.crop.CropModule.SEED.get(), b, 2);
 
         player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        field(h, c, ripe);
+        field(h, c, ripe).plant().set(strong, ripe, true);
         ItemStack held = new ItemStack(ToolsModule.SEED_SATCHEL.get());
         use(h, player, held, c);
-        h.assertTrue(SeedSatchelItem.entries(held).size() == 1, "so did the one in the main hand");
+        h.assertTrue(held.get(ToolsModule.SATCHEL_CONTENTS.get()).total() == 3, "so did the one in the main hand");
+
+        FieldCropBlockEntity broken = field(h, c, ripe);
+        broken.plant().set(strong, ripe, true);
+        int[] back = {0};
+        broken.plant().collectBreakDrops(s -> back[0] += s.is(com.kragnoth.cultivar.content.crop.CropModule.SEED.get()) ? s.getCount() : 0);
+        h.assertTrue(back[0] == 4, "breaking it gives the planted seed and three more, got " + back[0]);
         h.succeed();
     }
 }

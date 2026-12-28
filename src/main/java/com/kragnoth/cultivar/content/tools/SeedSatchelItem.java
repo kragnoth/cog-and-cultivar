@@ -106,17 +106,36 @@ public class SeedSatchelItem extends Item {
 
     // ---------------------------------------------------------------- store / take
 
-    /** Seed chance for a satchel harvest: base + perVigour * Vigour (server config). */
+    /** The Strength at which seeds drop as often as from vanilla wheat. */
+    private static final int AVERAGE_STRENGTH = 3;
+
+    /** Chance that one seed roll gives a seed: vanilla's at Strength 3, a little less below, certain at 10. */
     public static double seedChance(Genome genome) {
-        int vigour = Genetics.expressed(genome, CoreModule.VIGOUR.getKey(), Genetics.current());
-        double base = CultivarServerConfig.SPEC.isLoaded() ? CultivarServerConfig.SATCHEL_SEED_BASE.get() : 0.25;
-        double per = CultivarServerConfig.SPEC.isLoaded() ? CultivarServerConfig.SATCHEL_SEED_PER_VIGOUR.get() : 0.05;
-        return Math.min(1.0, base + per * vigour);
+        double vanilla = CultivarServerConfig.SPEC.isLoaded() ? CultivarServerConfig.SEED_CHANCE.get() : 0.5714;
+        int max = Genetics.max(CoreModule.STRENGTH.getKey());
+        int strength = Genetics.expressed(genome, CoreModule.STRENGTH.getKey(), Genetics.current());
+        if (strength >= max) {
+            return 1;
+        }
+        return Math.clamp(vanilla + (1 - vanilla) * (strength - AVERAGE_STRENGTH) / Math.max(1, max - AVERAGE_STRENGTH), 0.0, 1.0);
+    }
+
+    /** Spare seeds from one harvest of a ripe plant, by hand or by a machine. */
+    public static int rollSeeds(Genome genome, boolean byHand, net.minecraft.util.RandomSource random) {
+        int rolls = byHand ? CultivarServerConfig.HAND_SEED_ROLLS.get() : CultivarServerConfig.MACHINE_SEED_ROLLS.get();
+        double chance = seedChance(genome);
+        int seeds = 0;
+        for (int i = 0; i < rolls; i++) {
+            if (random.nextDouble() < chance) {
+                seeds++;
+            }
+        }
+        return seeds;
     }
 
     /**
-     * Harvests a mature crop for the satchel: produce goes to {@code drops}; with {@link #seedChance} one unassayed
-     * seed with the plant's exact genome goes through {@code bag}, which returns whatever didn't fit (dropped too).
+     * Harvests a mature crop for the satchel: produce goes to {@code drops}; its spare seeds
+     * ({@link #rollSeeds}, with the plant's exact genome) go through {@code bag}, which returns whatever didn't fit (dropped too).
      * Returns whether a seed was produced.
      */
     public static boolean gatherSeeds(CropBlockEntity crop, net.minecraft.util.RandomSource random,
@@ -133,10 +152,11 @@ public class SeedSatchelItem extends Item {
         if (genome == null || !crop.harvest(drops)) {
             return false;
         }
-        if (random.nextDouble() >= seedChance(genome)) {
+        int count = rollSeeds(genome, false, random);
+        if (count == 0) {
             return false;
         }
-        ItemStack rest = bag.apply(CultivarSeedItem.of(genome, crop.isAssayed()));
+        ItemStack rest = bag.apply(CultivarSeedItem.of(genome, crop.isAssayed()).copyWithCount(count));
         if (!rest.isEmpty()) {
             drops.accept(rest);
         }
@@ -144,22 +164,26 @@ public class SeedSatchelItem extends Item {
     }
 
     /**
-     * The seed a hand harvest gives ({@code handHarvestSeeds}): into a Seed Satchel in either hand if it fits, else
-     * into {@code drops}. Call with the genome the plant had when it was picked.
+     * The seeds a hand harvest gives ({@code handHarvestSeeds}): into a Seed Satchel in either hand as far as they fit,
+     * the rest into {@code drops}. Call with the genome the plant had when it was picked.
      */
-    public static void handSeed(Player player, Genome genome, boolean assayed, java.util.function.Consumer<ItemStack> drops) {
-        if (!CultivarServerConfig.HAND_HARVEST_SEEDS.get()) {
+    public static void handSeeds(Player player, Genome genome, boolean assayed, java.util.function.Consumer<ItemStack> drops) {
+        int count = CultivarServerConfig.HAND_HARVEST_SEEDS.get() ? rollSeeds(genome, true, player.getRandom()) : 0;
+        if (count == 0) {
             return;
         }
-        ItemStack seed = CultivarSeedItem.of(genome, assayed);
+        ItemStack seeds = CultivarSeedItem.of(genome, assayed).copyWithCount(count);
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack satchel = player.getItemInHand(hand);
-            if (satchel.getItem() instanceof SeedSatchelItem && insert(satchel, seed) > 0) {
+            int stored = !seeds.isEmpty() && satchel.getItem() instanceof SeedSatchelItem ? insert(satchel, seeds) : 0;
+            if (stored > 0) {
+                seeds.shrink(stored);
                 player.level().playSound(null, player.blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.5f, 1.2f);
-                return;
             }
         }
-        drops.accept(seed);
+        if (!seeds.isEmpty()) {
+            drops.accept(seeds);
+        }
     }
 
     /** Inserts as many of {@code seeds} as fit; returns how many were taken. */
@@ -377,13 +401,13 @@ public class SeedSatchelItem extends Item {
         return InteractionResult.CONSUME;
     }
 
-    /** A player always gets a seed (into the satchel); a Deployer, or anyone with that switched off, by chance. */
+    /** A player gets seeds as if by hand (into the satchel); a Deployer, or anyone with that switched off, rolls as a machine. */
     private static void gather(Player player, boolean deployer, ItemStack satchel, com.kragnoth.cultivar.content.crop.plant.PlantCore plant,
                                Level level, List<ItemStack> drops) {
         if (!deployer && CultivarServerConfig.HAND_HARVEST_SEEDS.get()) {
             Genome genome = plant.genome();
             if (plant.harvest(drops::add)) {
-                handSeed(player, genome, plant.isAssayed(), drops::add);
+                handSeeds(player, genome, plant.isAssayed(), drops::add);
             }
             return;
         }

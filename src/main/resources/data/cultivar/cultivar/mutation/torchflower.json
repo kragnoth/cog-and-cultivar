@@ -2,7 +2,7 @@
   "parent_a": "minecraft:glow_berries",
   "parent_b": "minecraft:pumpkin",
   "child": "minecraft:torchflower",
-  "chance": 0.1,
+  "chance": 0.15,
   "conditions": [
     {
       "type": "cultivar:light",

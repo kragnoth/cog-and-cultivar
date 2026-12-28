@@ -108,11 +108,11 @@ public final class EngineTests {
             if (BreedingEngine.drift(growth, 5, 1, r) != 5) drifted++;
             if (BreedingEngine.drift(growth, 9, 1, r) == 10) topUp++;
         }
-        // Vigour 10 at allele 5: drifts 45 %, up 73 % of that. Vigour 1: drifts 27 %. The last step is the hard one:
-        // allele 9 at Vigour 1 reaches 10 with 27 % x 35 %.
-        near(h, up / (double) TRIALS, 0.45 * 0.73, 0.015, "vigour 10 step-up rate");
-        near(h, drifted / (double) TRIALS, 0.27, 0.015, "vigour 1 drift rate");
-        near(h, topUp / (double) TRIALS, 0.27 * 0.35, 0.012, "last step to max");
+        // Vigour 10 at allele 5: drifts 50 %, up 77 % of that. Vigour 1: drifts 32 %. The last step is the hard one:
+        // allele 9 at Vigour 1 reaches 10 with 32 % x 43 %.
+        near(h, up / (double) TRIALS, 0.50 * 0.77, 0.015, "vigour 10 step-up rate");
+        near(h, drifted / (double) TRIALS, 0.32, 0.015, "vigour 1 drift rate");
+        near(h, topUp / (double) TRIALS, 0.32 * 0.43, 0.012, "last step to max");
         Genome high = genome(Holder.direct(plant(0.75, 0.025)), 10);
         Genome low = genome(Holder.direct(plant(0.75, 0.025)), 1);
         var settings = new BreedingEngine.Settings(Genetics.Expression.MAX, NONE, false);
