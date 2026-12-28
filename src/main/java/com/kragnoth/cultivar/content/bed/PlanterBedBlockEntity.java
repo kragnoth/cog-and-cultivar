@@ -1,5 +1,7 @@
 package com.kragnoth.cultivar.content.bed;
 
+import com.kragnoth.cultivar.content.core.genetics.Genetics;
+import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.cloche.ClocheType;
 
 import com.kragnoth.cultivar.api.genetics.Genome;
@@ -892,6 +894,17 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         return total == 0 ? 0 : (int) Math.ceil(used * 15.0 / total);
     }
 
+    /** Whether the best plant or seed here is as good as beds can breed ({@code breedMaxStat}), but not yet perfect. */
+    private boolean atLimit(List<PlanterBedBlockEntity> plot, @Nullable Genome stocked) {
+        int limit = CultivarServerConfig.BED_BREED_MAX_STAT.get();
+        java.util.stream.Stream<Genome> planted = level == null ? java.util.stream.Stream.empty() : plot.stream()
+                .map(bed -> level.getBlockEntity(bed.getBlockPos().above()) instanceof CropBlockEntity crop ? crop.genome() : null);
+        return java.util.stream.Stream.concat(planted, java.util.stream.Stream.of(java.util.Optional.ofNullable(stocked)).flatMap(java.util.Optional::stream))
+                .filter(java.util.Objects::nonNull).anyMatch(g -> CoreModule.STATS.getEntries().stream()
+                        .allMatch(s -> Genetics.expressed(g, s.getKey()) >= Math.min(limit, Genetics.max(s.getKey())))
+                        && CoreModule.STATS.getEntries().stream().anyMatch(s -> Genetics.expressed(g, s.getKey()) < Genetics.max(s.getKey())));
+    }
+
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
         super.addToGoggleTooltip(tooltip, isPlayerSneaking); // stress, like every Create machine
@@ -929,6 +942,9 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         if (best != null) {
             tooltip.add(Component.translatable("cultivar.bed.best", CultivarSeedItem.plantName(best),
                     String.format("%.0f", SeedQuality.score(best))).withStyle(ChatFormatting.GREEN));
+        }
+        if (plotMode() == BedMode.BREED && atLimit(plot, best)) {
+            tooltip.add(Component.translatable("cultivar.bed.limit", CultivarServerConfig.BED_BREED_MAX_STAT.get()).withStyle(ChatFormatting.AQUA));
         }
         tooltip.add(Component.translatable("cultivar.bed.outputs", used, outs).withStyle(ChatFormatting.GRAY));
         return true;

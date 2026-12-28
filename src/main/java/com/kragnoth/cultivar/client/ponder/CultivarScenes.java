@@ -217,20 +217,20 @@ public final class CultivarScenes {
         frame(scene, f, false);
         crop(scene, util, f, "minecraft:carrot", 3, 0);
         sparkle(scene, util, f);
-        scene.overlay().showText(120).text("The child takes one value from each parent for every stat, and each may drift a step up or down. Low stats climb easily; the last steps to 10 are the hardest.")
+        scene.overlay().showText(120).text("Every plant carries two values per stat: the better one shows, the other is hidden. A child gets one from each parent, give or take a step, and never falls more than one below the weaker parent.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget();
         scene.idle(60);
         grow(scene, util, f, "minecraft:carrot", 3, 1, 7);
         scene.idle(60);
 
-        scene.overlay().showText(80).text("Stats stay hidden until the seed is read in an Assayer. Seedlings of assayed parents show theirs at once.")
+        scene.overlay().showText(80).text("Stats stay hidden until the seed is read in an Assayer. Seedlings of parents you know show theirs at once, but only an Assayer reads the hidden values.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget().colored(PonderPalette.BLUE);
         scene.idle(90);
 
         scene.overlay().showControls(util.vector().topOf(f), Pointing.DOWN, 40).rightClick()
                 .withItem(new ItemStack(ToolsModule.SEED_SATCHEL.get()));
         scene.idle(10);
-        scene.overlay().showText(100).text("Right-click the seedling to take its seed; the frame stays ready. Replace the weaker parent with a better seed, and breed again.")
+        scene.overlay().showText(100).text("Right-click the seedling to take its seed; the frame stays ready. Right-click the weaker parent with a better seed to replace it, and breed again.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget().attachKeyFrame();
         scene.idle(50);
         crop(scene, util, f, null, 1, 0);
@@ -381,7 +381,7 @@ public final class CultivarScenes {
         ItemStack assayed = new ItemStack(CropModule.SEED.get());
         assayed.set(CoreModule.ASSAYED.get(), net.minecraft.util.Unit.INSTANCE);
         scene.world().createItemEntity(util.vector().topOf(brass), new Vec3(0, 0.25, 0), assayed);
-        scene.overlay().showText(100).text("Assayed seeds show their four stats in the tooltip. Sneak-right-click with an empty hand to take them, or pull them out from any side.")
+        scene.overlay().showText(100).text("Assayed seeds show their four stats in the tooltip, and the hidden value behind each. Sneak-right-click with an empty hand to take them, or pull them out from any side.")
                 .pointAt(util.vector().topOf(brass)).placeNearTarget();
         scene.idle(110);
         scene.world().modifyEntities(ItemEntity.class, e -> e.discard());

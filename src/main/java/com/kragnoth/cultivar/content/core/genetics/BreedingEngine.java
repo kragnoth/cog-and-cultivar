@@ -32,10 +32,11 @@ public final class BreedingEngine {
      * @param influence      combined crop influence at the grafting frame (bees etc.), already capped
      * @param cloneMutations whether a single-parent clone may still drift stats
      * @param maxDrift       the highest value drift can climb to (Planter Beds stop short of the top)
+     * @param maxDrop        how far below the weaker parent a child's stat may fall
      */
-    public record Settings(Genetics.Expression expression, InfluenceEffects influence, boolean cloneMutations, int maxDrift) {
+    public record Settings(Genetics.Expression expression, InfluenceEffects influence, boolean cloneMutations, int maxDrift, int maxDrop) {
         public Settings(Genetics.Expression expression, InfluenceEffects influence, boolean cloneMutations) {
-            this(expression, influence, cloneMutations, Integer.MAX_VALUE);
+            this(expression, influence, cloneMutations, Integer.MAX_VALUE, 10);
         }
     }
 
@@ -101,9 +102,18 @@ public final class BreedingEngine {
         CultivarRegistries.STAT.registryKeySet().forEach(stat -> {
             int fromA = drift(stat, pickAllele(a.get(stat), random), mutativity(a, settings), settings.maxDrift(), random);
             int fromB = drift(stat, pickAllele(b.get(stat), random), mutativity(b, settings), settings.maxDrift(), random);
-            stats.put(stat, AllelePair.of(fromA, fromB));
+            int floor = Math.min(Genetics.expressed(a, stat, settings.expression()), Genetics.expressed(b, stat, settings.expression())) - settings.maxDrop();
+            stats.put(stat, atLeast(AllelePair.of(fromA, fromB), floor, settings.expression()));
         });
         return new Genome(species, stats);
+    }
+
+    /** Lifts a pair whose hidden low values surfaced together, so its expressed value is no lower than {@code floor}. */
+    static AllelePair atLeast(AllelePair pair, int floor, Genetics.Expression expression) {
+        if (expression.apply(pair) >= floor) {
+            return pair;
+        }
+        return AllelePair.of(floor, expression == Genetics.Expression.MAX ? pair.recessive() : Math.max(floor, pair.recessive()));
     }
 
     /** Matching mutations in random order; first one that passes its conditions and its chance roll wins. */

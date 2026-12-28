@@ -30,14 +30,23 @@ import java.util.Map;
  * pile); a species with no assayed seeds falls back to its largest unassayed pile, unranked (its stats are unknown).
  */
 public final class VaultStorage {
-    /** A distinct seed: its genome and whether it has been assayed. */
-    public record Key(Genome genome, boolean assayed) {
+    /** A distinct seed: its genome and what is known of it (assayed, or visible stats only). */
+    public record Key(Genome genome, boolean assayed, boolean seen) {
+        public Key(Genome genome, boolean assayed) {
+            this(genome, assayed, false);
+        }
+
+        /** Its visible stats are known, so it can be ranked. */
+        public boolean known() {
+            return assayed || seen;
+        }
+
         public ResourceKey<Plant> species() {
             return genome.species().unwrapKey().orElseThrow();
         }
 
         public ItemStack stack(int count) {
-            return CultivarSeedItem.of(genome, assayed).copyWithCount(count);
+            return CultivarSeedItem.of(genome, assayed, seen).copyWithCount(count);
         }
 
         public double score() {
@@ -82,7 +91,7 @@ public final class VaultStorage {
         if (genome == null || genome.species().unwrapKey().isEmpty()) {
             return null;
         }
-        Key key = new Key(genome, stack.has(CoreModule.ASSAYED.get()));
+        Key key = new Key(genome, stack.has(CoreModule.ASSAYED.get()), stack.has(CoreModule.SEEN.get()));
         return ItemStack.isSameItemSameComponents(stack, key.stack(1)) ? key : null;
     }
 
@@ -132,8 +141,8 @@ public final class VaultStorage {
      * seeds by pile size. Everything that hands out "the best seed" (hands, the screen, automation) ranks by this.
      */
     private Comparator<Key> rank() {
-        return Comparator.<Key>comparingInt(k -> k.assayed() ? 0 : 1)
-                .thenComparing(Comparator.<Key>comparingDouble(k -> k.assayed() ? k.score() : 0).reversed())
+        return Comparator.<Key>comparingInt(k -> k.known() ? 0 : 1)
+                .thenComparing(Comparator.<Key>comparingDouble(k -> k.known() ? k.score() : 0).reversed())
                 .thenComparing(Comparator.<Key>comparingLong(this::count).reversed());
     }
 
@@ -183,7 +192,7 @@ public final class VaultStorage {
     public @Nullable Key unassayed(ResourceKey<Plant> species) {
         Key out = null;
         for (var e : counts.entrySet()) {
-            if (!e.getKey().assayed() && e.getKey().species().equals(species) && (out == null || e.getValue() > counts.get(out))) {
+            if (!e.getKey().known() && e.getKey().species().equals(species) && (out == null || e.getValue() > counts.get(out))) {
                 out = e.getKey();
             }
         }
@@ -193,7 +202,7 @@ public final class VaultStorage {
     /** Every species held, most seeds first. */
     public List<SpeciesTotal> species() {
         Map<ResourceKey<Plant>, long[]> by = new LinkedHashMap<>();
-        counts.forEach((k, n) -> by.computeIfAbsent(k.species(), s -> new long[2])[k.assayed() ? 0 : 1] += n);
+        counts.forEach((k, n) -> by.computeIfAbsent(k.species(), s -> new long[2])[k.known() ? 0 : 1] += n);
         List<SpeciesTotal> out = new ArrayList<>();
         by.forEach((s, n) -> out.add(new SpeciesTotal(s, n[0], n[1])));
         out.sort(Comparator.comparingLong(SpeciesTotal::total).reversed().thenComparing(t -> t.species().location().toString()));
@@ -204,7 +213,7 @@ public final class VaultStorage {
     public List<Map.Entry<Key, Long>> assayed(ResourceKey<Plant> species, Sort sort) {
         List<Map.Entry<Key, Long>> out = new ArrayList<>();
         for (var e : counts.entrySet()) {
-            if (e.getKey().assayed() && e.getKey().species().equals(species)) {
+            if (e.getKey().known() && e.getKey().species().equals(species)) {
                 out.add(Map.entry(e.getKey(), e.getValue()));
             }
         }
@@ -266,6 +275,7 @@ public final class VaultStorage {
             CompoundTag t = new CompoundTag();
             t.put("Genome", g);
             t.putBoolean("Assayed", k.assayed());
+            t.putBoolean("Seen", k.seen());
             t.putLong("Count", n);
             list.add(t);
         }));
@@ -282,7 +292,7 @@ public final class VaultStorage {
             Genome.CODEC.parse(ops, t.get("Genome")).result().ifPresent(g -> {
                 long n = t.getLong("Count");
                 if (n > 0 && g.species().unwrapKey().isPresent()) {
-                    counts.merge(new Key(g, t.getBoolean("Assayed")), n, Long::sum);
+                    counts.merge(new Key(g, t.getBoolean("Assayed"), t.getBoolean("Seen")), n, Long::sum);
                     total += n;
                 }
             });

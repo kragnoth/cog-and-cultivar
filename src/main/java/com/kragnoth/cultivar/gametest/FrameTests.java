@@ -100,7 +100,7 @@ public final class FrameTests {
         parent(h, FRAME.east(), "wheat", true);
         Player player = h.makeMockPlayer(GameType.SURVIVAL);
         breed(h, frame, 2000);
-        h.assertTrue(frame.isSeedling() && frame.isAssayed(), "a seedling of assayed parents shows its stats");
+        h.assertTrue(frame.isSeedling() && frame.statsKnown(), "a seedling of known parents shows its stats");
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(h.absolutePos(FRAME)), Direction.NORTH, h.absolutePos(FRAME), false);
         h.getBlockState(FRAME).useWithoutItem(h.getLevel(), player, hit);
         h.assertTrue(frame.isCross() && !frame.hasPlant(), "the frame is set again");
@@ -114,11 +114,14 @@ public final class FrameTests {
 
         breed(h, frame, 2000);
         frame.plant().setStage(frame.plant().species().matureStage());
-        h.assertTrue(frame.takeSeedling().isEmpty(), "a ripe plant is harvested, not lifted");
+        int[] picked = {0};
+        h.assertTrue(frame.takeSeedling(s -> picked[0]++).isPresent() && picked[0] > 0 && frame.isCross(), "a ripe one is harvested and lifted");
+        breed(h, frame, 2000);
+        frame.plant().setStage(frame.plant().species().matureStage());
         frame.harvest(s -> {});
         h.assertTrue(frame.hasPlant() && !frame.isSeedling(), "and is an ordinary crop from then on");
         CropBlockEntity planted = parent(h, FRAME.south(), "wheat", false);
-        h.assertTrue(planted.takeSeedling().isEmpty() && planted.hasPlant(), "planted crops stay put");
+        h.assertTrue(planted.takeSeedling(s -> {}).isEmpty() && planted.hasPlant(), "planted crops stay put");
         h.succeed();
     }
 
@@ -141,7 +144,7 @@ public final class FrameTests {
                 breed(h, frame, 2000);
                 h.assertTrue(!frame.genome().species().is(plant(h, "carrot").unwrapKey().orElseThrow()), "no carrots in the shade");
                 mushroom = frame.genome().species().is(plant(h, "brown_mushroom").unwrapKey().orElseThrow());
-                h.assertTrue(frame.takeSeedling().isPresent() && h.getBlockState(FRAME).getValue(TrellisBlock.CLOCHE), "frame and cloche stay");
+                h.assertTrue(frame.takeSeedling(s -> {}).isPresent() && h.getBlockState(FRAME).getValue(TrellisBlock.CLOCHE), "frame and cloche stay");
             }
             h.assertTrue(mushroom, "potato and beetroot give a mushroom in the shade");
             h.succeed();
@@ -168,7 +171,7 @@ public final class FrameTests {
                 breed(h, frame, 2000);
                 Genome child = frame.genome();
                 best = Math.max(best, CoreModule.STATS.getEntries().stream().mapToInt(s -> Genetics.expressed(child, s.getKey())).max().orElse(0));
-                frame.takeSeedling();
+                frame.takeSeedling(s -> {});
             }
             h.assertTrue(best == start, "from " + start + " the best on beds is " + start + ", got " + best);
         }
@@ -188,5 +191,95 @@ public final class FrameTests {
                     "bright: one cross possible, one blocked, neither named");
             h.succeed();
         });
+    }
+
+    /** Two 8s hiding 1s: children stay at 7 or more, and the hidden value only shows once assayed. */
+    @GameTest(template = "empty")
+    public static void statsNeverFallFar(GameTestHelper h) {
+        CropBlockEntity frame = trellis(h, FRAME, true);
+        Genome mixed = Genome.base(plant(h, "wheat"));
+        for (var stat : CoreModule.STATS.getEntries()) {
+            mixed = mixed.with(stat.getKey(), AllelePair.of(8, 1));
+        }
+        for (BlockPos p : new BlockPos[] {FRAME.west(), FRAME.east()}) {
+            CropBlockEntity parent = parent(h, p, "wheat", true);
+            parent.plant().set(mixed, 7, false);
+            parent.plant().setSeen(true);
+        }
+        for (int i = 0; i < 300; i++) {
+            breed(h, frame, 2000);
+            for (var stat : CoreModule.STATS.getEntries()) {
+                int value = Genetics.expressed(frame.genome(), stat.getKey());
+                h.assertTrue(value >= 7, "two 8s gave a " + value);
+            }
+            h.assertTrue(frame.statsKnown() && (!frame.isAssayed() || frame.genome().equals(mixed)), "seen, not assayed");
+            frame.takeSeedling(s -> {});
+        }
+        var gain = CoreModule.GAIN.getKey();
+        h.assertTrue(Genetics.describe(mixed, gain, true).getString().contains("1") && !Genetics.describe(mixed, gain, false).getString().contains("1"),
+                "only an assay shows the hidden 1");
+        ItemStack seen = com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(mixed, false, true);
+        h.assertTrue(com.kragnoth.cultivar.content.assay.AssayingEngineBlockEntity.isAssayable(seen)
+                && com.kragnoth.cultivar.content.crop.CultivarSeedItem.statsVisible(seen), "a seed with visible stats still goes in an Assayer");
+        ItemStack satchel = new ItemStack(ToolsModule.SEED_SATCHEL.get());
+        com.kragnoth.cultivar.content.tools.SeedSatchelItem.insert(satchel, seen.copy());
+        h.assertTrue(ItemStack.isSameItemSameComponents(seen, com.kragnoth.cultivar.content.tools.SeedSatchelItem.takeOne(satchel).orElseThrow()), "a satchel keeps that");
+        var key = com.kragnoth.cultivar.content.vault.VaultStorage.keyOf(seen);
+        h.assertTrue(key != null && key.known() && !key.assayed(), "so does a vault");
+        h.succeed();
+    }
+
+    /** A better seed clicked onto a crop replaces it and the old one comes back; a worse, unknown or other seed does nothing. */
+    @GameTest(template = "empty")
+    public static void betterSeedsSwapIn(GameTestHelper h) {
+        CropBlockEntity crop = parent(h, FRAME, "wheat", true);
+        Holder<Plant> wheat = plant(h, "wheat");
+        crop.plant().set(level(wheat, 4), 7, true);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(h.absolutePos(FRAME)), Direction.NORTH, h.absolutePos(FRAME), false);
+        for (ItemStack no : new ItemStack[] {com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(level(wheat, 3), true),
+                com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(level(wheat, 6), false),
+                com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(level(plant(h, "potato"), 6), true)}) {
+            h.assertTrue(!crop.improvesOn(no), "not an upgrade");
+        }
+        ItemStack better = com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(level(wheat, 6), false, true).copyWithCount(2);
+        player.setItemInHand(InteractionHand.MAIN_HAND, better);
+        h.getBlockState(FRAME).useItemOn(better, h.getLevel(), player, InteractionHand.MAIN_HAND, hit);
+        h.assertTrue(crop.genome().equals(level(wheat, 6)) && crop.stage() == 0 && better.getCount() == 1 && crop.statsKnown(), "swapped in one click");
+        h.assertItemEntityPresent(CropModule.SEED.get(), FRAME, 2);
+        h.succeed();
+    }
+
+    /** Two ripe wheats wait for a growing beetroot, and a tall plant short of trellis is waited for and named. */
+    @GameTest(template = "empty")
+    public static void frameWaitsForADifferentParent(GameTestHelper h) {
+        CropBlockEntity frame = trellis(h, FRAME, true);
+        parent(h, FRAME.west(), "wheat", true);
+        parent(h, FRAME.north(), "wheat", true);
+        CropBlockEntity cane = parent(h, FRAME.east(), "sugar_cane", false);
+        h.runAfterDelay(20, () -> {
+            breed(h, frame, 2000);
+            h.assertTrue(!frame.hasPlant() && ReadoutTests.hasKey(CropInfo.lines(frame), "cultivar.cross.needs_height"), "it waits, and says the cane needs trellises");
+            cane.plant().set(Genome.base(plant(h, "wheat")), 0, true);
+            breed(h, frame, 2000);
+            h.assertTrue(frame.hasPlant(), "a third wheat is nothing to wait for");
+            h.succeed();
+        });
+    }
+
+    /** Keep best: beaten seeds go, trade-offs and unknown ones stay. */
+    @GameTest(template = "empty")
+    public static void satchelKeepsTheBest(GameTestHelper h) {
+        Holder<Plant> wheat = plant(h, "wheat");
+        Genome five = level(wheat, 5), six = level(wheat, 6), odd = level(wheat, 3).with(CoreModule.GAIN.getKey(), AllelePair.of(9, 9));
+        Genome hidden = six.with(CoreModule.GAIN.getKey(), AllelePair.of(6, 2));
+        var in = java.util.List.of(entry(five, true), entry(six, true), entry(odd, true), entry(hidden, true), entry(level(wheat, 1), false));
+        var kept = com.kragnoth.cultivar.content.tools.SeedSatchelItem.keepBest(in);
+        h.assertTrue(kept.equals(java.util.List.of(in.get(1), in.get(2), in.get(4))), "kept " + kept.size());
+        h.succeed();
+    }
+
+    private static com.kragnoth.cultivar.content.tools.SeedSatchelItem.Entry entry(Genome genome, boolean assayed) {
+        return new com.kragnoth.cultivar.content.tools.SeedSatchelItem.Entry(genome, 2, assayed);
     }
 }

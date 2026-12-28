@@ -41,6 +41,10 @@ public final class CoreModule implements CultivarModule {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> ASSAYED =
             COMPONENTS.registerComponentType("assayed", b -> b.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
 
+    /** Present on seeds whose visible stats are known from their family, but not assayed: hidden values stay unknown. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> SEEN =
+            COMPONENTS.registerComponentType("stats_seen", b -> b.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.cultivar"))
             .icon(() -> new ItemStack(Items.WHEAT_SEEDS))

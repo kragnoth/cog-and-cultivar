@@ -78,6 +78,9 @@ public final class SatchelScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("gui.cultivar.satchel.void_unassayed"), b -> send(0, Action.VOID_UNASSAYED))
                 .bounds(left() + W - 122, top() + 20, 116, 18)
                 .tooltip(Tooltip.create(Component.translatable("gui.cultivar.satchel.void_unassayed_tip"))).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.cultivar.satchel.keep_best"), b -> send(0, Action.KEEP_BEST))
+                .bounds(left() + W - 86, top() + 3, 80, 15)
+                .tooltip(Tooltip.create(Component.translatable("gui.cultivar.satchel.keep_best_tip"))).build());
         List<SeedSatchelItem.Entry> list = entries();
         scroll = Math.max(0, Math.min(scroll, Math.max(0, list.size() - ROWS)));
         for (int r = 0; r < ROWS && scroll + r < list.size(); r++) {
@@ -132,7 +135,7 @@ public final class SatchelScreen extends Screen {
             if ((r & 1) == 0) {
                 g.fill(x + 3, ry - 2, x + W - 3, ry + ROW - 2, 0x22FFFFFF);
             }
-            ItemStack icon = CultivarSeedItem.of(e.genome(), e.assayed());
+            ItemStack icon = CultivarSeedItem.of(e.genome(), e.assayed(), e.seen());
             g.renderItem(icon, x + 6, ry);
             g.drawString(font, "x" + e.count(), x + 24, ry + 5, 0xFFFFFF, false);
             g.drawString(font, stats(e, expr), x + 44, ry + 5, 0xFFFFFF, false);
@@ -148,7 +151,7 @@ public final class SatchelScreen extends Screen {
 
     /** "G 3  Gr 5  S 2  V 4" in each stat's colour, or "not assayed". */
     private static Component stats(SeedSatchelItem.Entry e, Genetics.Expression expr) {
-        if (!e.assayed()) {
+        if (!e.known()) {
             return Component.translatable("gui.cultivar.satchel.unassayed").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
         }
         MutableComponent out = Component.empty();

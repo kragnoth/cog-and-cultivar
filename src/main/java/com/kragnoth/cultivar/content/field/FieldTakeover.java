@@ -33,7 +33,7 @@ public final class FieldTakeover {
         BlockPos pos = field.getBlockPos();
         var genome = field.genome();
         int stage = field.stage();
-        boolean assayed = field.plant().isAssayed();
+        boolean assayed = field.plant().isAssayed(), seen = field.plant().isSeen();
         var weed = field.plant().weed();
         int weedStage = field.plant().weedStage();
         boolean warded = field.plant().isWarded();
@@ -41,6 +41,7 @@ public final class FieldTakeover {
         level.setBlock(pos, trellis.defaultBlockState(), Block.UPDATE_ALL);
         if (level.getBlockEntity(pos) instanceof CropBlockEntity crop && crop.plant(genome, stage)) {
             crop.setAssayed(assayed);
+            crop.plant().setSeen(seen);
             crop.clampToSpace();
             crop.setWeed(weed, weedStage);
             crop.plant().setWarded(warded);

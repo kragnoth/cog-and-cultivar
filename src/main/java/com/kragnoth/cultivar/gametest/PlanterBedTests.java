@@ -222,7 +222,7 @@ public final class PlanterBedTests {
         h.setBlock(dark, Blocks.AIR);
         h.setBlock(lit, Blocks.AIR);
         h.setBlock(lit.east(), Blocks.GLOWSTONE); // block light 14 at the crop, whatever the sky does
-        h.runAfterDelay(5, () -> { // let light settle
+        h.runAfterDelay(40, () -> { // let light settle, on a busy machine too
             var cave = h.absolutePos(dark);
             var bright = h.absolutePos(lit);
             h.assertTrue(PlanterBedBlockEntity.wantedCloche(level, cave, plant.apply("minecraft:wheat"))

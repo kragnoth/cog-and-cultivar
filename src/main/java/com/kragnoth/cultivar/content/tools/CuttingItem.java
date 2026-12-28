@@ -32,6 +32,11 @@ public class CuttingItem extends Item {
         super(properties);
     }
 
+    /** A cutting keeps what is known of the seed or plant it came from. */
+    private static boolean seen(ItemStack stack) {
+        return stack.has(CoreModule.SEEN.get());
+    }
+
     public static ItemStack of(Genome genome) {
         ItemStack stack = new ItemStack(ToolsModule.CUTTING.get());
         stack.set(CoreModule.GENOME.get(), genome);
@@ -57,7 +62,7 @@ public class CuttingItem extends Item {
                     boolean took = level.random.nextDouble() < takeChance(genome);
                     if (took) {
                         com.kragnoth.cultivar.content.field.FieldPlanting.plant(level, ctx.getClickedPos(), genome, START_STAGE,
-                                stack.has(CoreModule.ASSAYED.get()), ctx.getPlayer());
+                                stack.has(CoreModule.ASSAYED.get()), seen(stack), ctx.getPlayer());
                     } else {
                         level.playSound(null, ctx.getClickedPos(), SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 1f, 1f);
                         if (ctx.getPlayer() != null) {
@@ -82,6 +87,7 @@ public class CuttingItem extends Item {
         boolean took = level.random.nextDouble() < takeChance(genome) && crop.plant(genome, START_STAGE);
         if (took) {
             crop.setAssayed(stack.has(CoreModule.ASSAYED.get()));
+            crop.plant().setSeen(seen(stack));
         }
         if (ctx.getPlayer() == null || !ctx.getPlayer().getAbilities().instabuild) {
             stack.shrink(1);
@@ -112,9 +118,7 @@ public class CuttingItem extends Item {
             tooltip.add(Component.translatable("item.cultivar.seed.unassayed").withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
-        var expression = Genetics.current();
-        CoreModule.STATS.getEntries().forEach(stat -> tooltip.add(Component.translatable(
-                "stat.cultivar." + stat.getId().getPath()).append(": " + Genetics.expressed(genome, stat.getKey(), expression))
-                .withStyle(ChatFormatting.GRAY)));
+        CoreModule.STATS.getEntries().forEach(stat -> tooltip.add(Genetics.describe(genome, stat.getKey(), stack.has(CoreModule.ASSAYED.get()))
+                    .withStyle(ChatFormatting.GRAY)));
     }
 }
