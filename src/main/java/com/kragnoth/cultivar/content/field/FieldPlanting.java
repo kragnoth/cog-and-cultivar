@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Block;
 
 /**
  * Planting a Cultivar seed straight on soil. Like a vanilla seed, it only takes on soil it can grow in: the plant's
- * soil requirements (humidity, acidity, nutrients, after water, cloches and conditioners) must be met, with Strength
+ * soil requirements (humidity, acidity, nutrients, after water, cloches and conditioners) must be met unless they only slow it, with Strength
  * widening the tolerance and a Hardy plant taking any Cultivar soil. Light and other conditions aren't checked here;
  * the plant just won't grow until they're right (goggles say why). Tall plants (cane, bamboo, cactus...) stack
  * field-crop segments as they grow, like vanilla cane. Trellis machines (Planter and Trial Beds) keep trellises.
@@ -147,7 +147,7 @@ public final class FieldPlanting {
         }
         var ctx = probe.context(soil);
         for (GrowthCondition c : probe.requirements()) {
-            if (c.isSoilProperty()) {
+            if (c.isSoilProperty() && !c.onlySlows()) {
                 GrowthResponse r = c.test(ctx, probe.strength());
                 if (r != GrowthResponse.FERTILE) {
                     return CropInfo.requirementLine(new PlantStatus.Check(c, r, c.current(ctx)))

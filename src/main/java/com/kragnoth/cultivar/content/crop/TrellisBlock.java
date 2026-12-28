@@ -228,7 +228,10 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         if (stack.is(CROP_TOOLS)) {
             return InteractionResult.PASS;
         }
-        // Hoe clears weeds.
+        if (crop.plant().clickWeed(level, pos)) {
+            return InteractionResult.SUCCESS;
+        }
+        // Hoe clears harmful weeds.
         if (stack.is(ItemTags.HOES) && crop.hasWeed()) {
             if (!level.isClientSide()) {
                 crop.clearWeeds(drop -> popResource(level, pos, drop));
@@ -303,11 +306,15 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
             }
             return InteractionResult.SUCCESS;
         }
+        if (!crop.isMature() && crop.plant().clickWeed(level, pos)) {
+            return InteractionResult.SUCCESS;
+        }
         if (crop.isMature()) {
             if (!level.isClientSide()) {
                 Genome genome = crop.genome();
                 java.util.List<ItemStack> drops = new java.util.ArrayList<>();
                 crop.harvest(drops::add);
+                com.kragnoth.cultivar.content.tools.SeedSatchelItem.handSeed(player, genome, crop.isAssayed(), drops::add);
                 com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(player, pos, genome, drops).forEach(drop -> popResource(level, pos, drop));
                 level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }

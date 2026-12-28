@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "cultivar:crop/blight_follows_habitat",
+  "function": "cultivar:weed/weeds_are_rare_everywhere",
   "environment": "cultivar:noon",
   "structure": "cultivar:empty",
   "max_ticks": 100

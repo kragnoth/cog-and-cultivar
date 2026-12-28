@@ -90,7 +90,7 @@ public class CropBakedModel extends DelegateBlockStateModel {
             if (!(level.getBlockEntity(base) instanceof FieldCropBlockEntity field) || field.genome() == null) {
                 return null;
             }
-            return plantVisual(field.genome(), field.stage(), pos.getY() - base.getY(), null,
+            return plantVisual(field.genome(), field.stage(), pos.getY() - base.getY(), pos.equals(base) ? weedTexture(field.plant()) : null,
                     pos.equals(base) ? soilOverlays(base.below()) : List.of(), base, false);
         }
         // Segments of a stacked trellis draw their share of the plant rooted at the base.
@@ -99,16 +99,19 @@ public class CropBakedModel extends DelegateBlockStateModel {
             return null;
         }
         int segment = pos.getY() - crop.getBlockPos().getY();
-        Identifier weedTex = null;
-        if (crop.weed() != null && segment == 0) {
-            Weed weed = crop.weed().value();
-            if (!weed.textures().isEmpty()) {
-                int i = Math.min(weed.textures().size() - 1, crop.weedStage() * weed.textures().size() / Math.max(1, weed.stages()));
-                weedTex = weed.textures().get(i);
-            }
-        }
+        Identifier weedTex = segment == 0 ? weedTexture(crop.plant()) : null;
         List<Identifier> overlays = segment == 0 ? soilOverlays(crop.getBlockPos().below()) : List.of();
         return plantVisual(crop.genome(), crop.stage(), segment, weedTex, overlays, crop.getBlockPos(), true);
+    }
+
+    @Nullable
+    private static Identifier weedTexture(com.kragnoth.cultivar.content.crop.plant.PlantCore plant) {
+        if (plant.weed() == null || plant.weed().value().textures().isEmpty()) {
+            return null;
+        }
+        Weed weed = plant.weed().value();
+        int i = Math.min(weed.textures().size() - 1, plant.weedStage() * weed.textures().size() / Math.max(1, weed.stages()));
+        return weed.textures().get(i);
     }
 
     /**

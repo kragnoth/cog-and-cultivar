@@ -3,6 +3,7 @@
 
 Items are kitbashed from the Excalibur resource pack (used with permission; not MIT, see LICENSE):
   * agricultural_lime.png  Excalibur sugar pile, re-ramped to a chalky ivory with grey grit;
+  * weedbane.png           the same gunpowder pile on a grey-green ramp with petal flecks;
   * sulfur_dust.png        Excalibur gunpowder pile on a sulfur-yellow ramp;
   * compost.png            Excalibur redstone pile's silhouette filled from the composter's compost, with leaf bits.
 
@@ -67,6 +68,17 @@ def sulfur():
     return recolour(load('item/gunpowder'), SULFUR)
 
 
+BANE = hexes('2f3d3a', '46605a', '64877d', '8fb3a5', 'bcd8c8', 'e6f4e4')
+
+
+def weedbane():
+    im = recolour(load('item/gunpowder'), BANE)
+    for x, y in opaque(im):
+        if (x * 7 + y * 5) % 13 == 0:
+            im.putpixel((x, y), (176, 108, 196, 255))  # crushed petals
+    return im
+
+
 def compost():
     shape = load('item/redstone')
     fill = recolour(load('block/composter_compost'), COMPOST)
@@ -116,6 +128,7 @@ def overlay(kind, density):
 os.makedirs(f'{OUT}/block/amendment', exist_ok=True)
 lime().save(f'{OUT}/item/agricultural_lime.png')
 sulfur().save(f'{OUT}/item/sulfur_dust.png')
+weedbane().save(f'{OUT}/item/weedbane.png')
 compost().save(f'{OUT}/item/compost.png')
 for kind in OVERLAYS:
     for d in (1, 2):

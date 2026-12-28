@@ -12,7 +12,9 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec SPEC;
 
     public static final ModConfigSpec.DoubleValue GROWTH_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue WRONG_SOIL_SPEED;
     public static final ModConfigSpec.BooleanValue WEEDS_ENABLED;
+    public static final ModConfigSpec.DoubleValue WEED_CHANCE;
     public static final ModConfigSpec.BooleanValue WATER_SHIFTS_HUMIDITY;
     public static final ModConfigSpec.IntValue CONDITIONER_MAX_STEPS;
     public static final ModConfigSpec.IntValue SHADE_MAX_LIGHT;
@@ -51,6 +53,8 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.BooleanValue CLONE_MUTATIONS;
     public static final ModConfigSpec.BooleanValue REQUIRE_ASSAY;
     public static final ModConfigSpec.BooleanValue REVEAL_ALL_MUTATIONS;
+    public static final ModConfigSpec.BooleanValue SHOW_REACHABLE_CROSSES;
+    public static final ModConfigSpec.BooleanValue HAND_HARVEST_SEEDS;
     public static final ModConfigSpec.DoubleValue SATCHEL_SEED_BASE;
     public static final ModConfigSpec.DoubleValue SATCHEL_SEED_PER_VIGOUR;
     public static final ModConfigSpec.BooleanValue INFLUENCE_ENABLED;
@@ -63,8 +67,13 @@ public final class CultivarServerConfig {
         b.push("growth");
         GROWTH_MULTIPLIER = b.comment("Global multiplier on the growth stat's contribution to growth chance.")
                 .defineInRange("growthMultiplier", 1.0, 0.0, 10.0);
-        WEEDS_ENABLED = b.comment("Whether blight/weeds can spawn on crops.")
+        WRONG_SOIL_SPEED = b.comment("Growth speed for each soil preference a crop misses (vanilla and food crops): 0.5 = half speed, 1 = no effect.")
+                .defineInRange("wrongSoilSpeed", 0.5, 0.05, 1.0);
+        WEEDS_ENABLED = b.comment("Whether lucky weeds can turn up beside crops.")
                 .define("weedsEnabled", true);
+        WEED_CHANCE = b.comment("How often lucky weeds turn up: multiplies each weed's own spawn chance.",
+                        "At 1, a field of 30 crops finds one about every 4 in-game days.")
+                .defineInRange("weedChance", 1.0, 0.0, 1000.0);
         WATER_SHIFTS_HUMIDITY = b.comment("Water beside a soil block makes it one humidity step wetter, and a lit heat source beside or under it",
                         "(#cultivar:soil_heaters) one step drier; a Bell Cloche adds one more wet step. Steps add up.",
                         "With no water or heat, dry farmland reads one step drier.")
@@ -79,13 +88,18 @@ public final class CultivarServerConfig {
         REQUIRE_ASSAY = b.comment("Seed item tooltips hide stats until the seed is assayed (Assayer).",
                         "Goggles always read crops in the field.")
                 .define("requireAssay", true);
-        SATCHEL_SEED_BASE = b.comment("Harvesting a mature plant with the Seed Satchel (hand or Deployer): base chance of a seed.",
-                        "Chance = base + perVigour * Vigor. Harvesters, hands and shears never give seeds.")
+        HAND_HARVEST_SEEDS = b.comment("Right-click harvesting by hand (or with a Seed Satchel) also gives one seed of that plant.",
+                        "A Seed Satchel in either hand takes the seed. Off: hands give no seeds, and a satchel uses the chance below.")
+                .define("handHarvestSeeds", true);
+        SATCHEL_SEED_BASE = b.comment("A Deployer harvesting with the Seed Satchel: base chance of a seed.",
+                        "Chance = base + perVigour * Vigor. Harvesters and shears never give seeds.")
                 .defineInRange("satchelSeedBase", 0.25, 0.0, 1.0);
         SATCHEL_SEED_PER_VIGOUR = b.defineInRange("satchelSeedPerVigour", 0.05, 0.0, 1.0);
         REVEAL_ALL_MUTATIONS = b.comment("Show every cross in JEI and the Ledger, known or not (creative or guide-style packs).",
                         "Off: a cross appears once its child is in the player's knowledge (read from a Botanical Ledger).")
                 .define("revealAllMutations", false);
+        SHOW_REACHABLE_CROSSES = b.comment("Show a cross, and how to make it, once the player knows both parents. Off: only once they also know the child.")
+                .define("showReachableCrosses", true);
         b.pop();
 
         b.push("influence");
@@ -176,8 +190,8 @@ public final class CultivarServerConfig {
                 .defineInRange("growthOdds", 20, 1, 10_000);
         BED_FERTILIZER_ODDS = b.comment("Each cycle, chance 1 in N to spend one fertilizer on a growing crop.")
                 .defineInRange("fertilizerOdds", 6, 1, 10_000);
-        BED_WEED_MULTIPLIER = b.comment("Weeds on crops in a Planter Bed, relative to plain soil: 0 = none (a tended bed; any blight",
-                        "already there is cleared), 1 = as on soil. Trial Beds never grow weeds.")
+        BED_WEED_MULTIPLIER = b.comment("Lucky weeds turning up in a Planter Bed, relative to plain soil: 0 = none, 1 = as on soil.",
+                        "Trial Beds never grow weeds.")
                 .defineInRange("weedMultiplier", 0.0, 0.0, 1.0);
         BED_QUALITY_GAIN = b.comment("Seed ranking weights: beds plant, keep and upgrade to the highest weighted stat total.",
                         "Defaults favor output: Gain 3, Growth 2, Strength 1, Vigor 1.")

@@ -1,21 +1,27 @@
 {
   "stages": 4,
-  "growth_chance": 0.5,
-  "spawn_chance": 0.03,
+  "growth_chance": 0.08,
+  "spawn_chance": 0.0005,
   "lethal": false,
-  "aggressive": true,
+  "aggressive": false,
   "rake_products": [
     {
-      "item": "minecraft:moss_carpet",
-      "min": 1,
-      "max": 2,
-      "chance": 0.4
+      "item": "minecraft:glow_berries",
+      "min": 6,
+      "max": 12,
+      "chance": 1.0
     },
     {
-      "item": "minecraft:glow_berries",
-      "min": 1,
-      "max": 1,
-      "chance": 0.04
+      "item": "minecraft:moss_block",
+      "min": 4,
+      "max": 8,
+      "chance": 1.0
+    },
+    {
+      "item": "minecraft:emerald",
+      "min": 2,
+      "max": 4,
+      "chance": 0.4
     }
   ],
   "textures": [
@@ -27,7 +33,7 @@
   "habitat": [
     {
       "type": "cultivar:acidity",
-      "value": "acidic",
+      "value": "slightly_acidic",
       "comparison": "at_most",
       "tolerance": 0
     }

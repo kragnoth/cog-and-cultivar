@@ -6,8 +6,8 @@
   "conditions": [
     {
       "type": "cultivar:humidity",
-      "value": "arid",
-      "comparison": "equal",
+      "value": "dry",
+      "comparison": "at_most",
       "tolerance": 0
     }
   ]

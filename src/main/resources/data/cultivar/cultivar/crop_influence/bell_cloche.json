@@ -9,7 +9,6 @@
     "cloche": "true"
   },
   "effects": {
-    "growth_multiplier": 1.1,
-    "weed_multiplier": 0.5
+    "growth_multiplier": 1.1
   }
 }

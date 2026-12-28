@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "cultivar:engine/weed_chance_and_bee_suppression",
+  "function": "cultivar:weed/hand_harvest_gives_seeds",
   "environment": "cultivar:noon",
   "structure": "cultivar:empty",
   "max_ticks": 100

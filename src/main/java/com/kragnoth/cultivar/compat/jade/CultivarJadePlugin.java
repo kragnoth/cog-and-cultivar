@@ -104,7 +104,7 @@ public final class CultivarJadePlugin implements IWailaPlugin {
                     tooltip.add(SoilAmendments.describe(amendment));
                 }
                 if (crop.weed() != null) {
-                    tooltip.add(CropInfo.lines(crop).getLast()); // the blight line
+                    tooltip.add(CropInfo.lines(crop).getLast()); // the weed line
                 }
             }
         }

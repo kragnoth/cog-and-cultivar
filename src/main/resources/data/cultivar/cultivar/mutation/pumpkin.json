@@ -6,7 +6,7 @@
   "conditions": [
     {
       "type": "cultivar:nutrients",
-      "value": "very_high",
+      "value": "high",
       "comparison": "at_least",
       "tolerance": 0
     }

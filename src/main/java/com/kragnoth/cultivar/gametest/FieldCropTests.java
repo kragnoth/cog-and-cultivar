@@ -114,16 +114,23 @@ public final class FieldCropTests {
         h.assertTrue(FieldPlanting.tryPlant(level, h.absolutePos(new BlockPos(1, 0, 1)), seed, null) == FieldPlanting.Result.PASS,
                 "stone isn't a soil: the click passes through");
 
-        // A Cultivar soil wheat can't grow on, even with water, cloches or heat.
+        // Wheat takes any Cultivar soil, only slower; a crop with hard needs still refuses the wrong one.
+        BlockPos sand = new BlockPos(5, 0, 1);
+        h.setBlock(sand, Blocks.SAND);
+        h.setBlock(sand.above(), Blocks.AIR);
+        h.assertTrue(FieldPlanting.tryPlant(level, h.absolutePos(sand), seed, null) == FieldPlanting.Result.PLANTED, "wheat takes sand");
+        h.assertTrue(h.getBlockEntity(sand.above(), FieldCropBlockEntity.class).plant().soilSpeed() < 1, "but grows slower on it");
+        Holder<Plant> reed = plant(h, "cultivar:clayreed");
+        ItemStack picky = CultivarSeedItem.of(Genome.base(reed));
         var wrong = access.lookupOrThrow(CultivarRegistries.SOIL).stream()
-                .filter(s -> SoilMatch.fit(wheat.value().requirements(), s, 1) == SoilMatch.Fit.NO)
+                .filter(s -> SoilMatch.fit(reed.value().requirements(), s, 1) == SoilMatch.Fit.NO)
                 .flatMap(s -> s.blocks().stream()).filter(b -> !(b.value() instanceof com.kragnoth.cultivar.api.soil.SoilHost)).findFirst();
         if (wrong.isPresent()) {
             BlockPos p = new BlockPos(3, 0, 1);
             h.setBlock(p, wrong.get().value());
             h.setBlock(p.above(), Blocks.AIR);
-            h.assertTrue(FieldPlanting.tryPlant(level, h.absolutePos(p), seed, null) == FieldPlanting.Result.REFUSED,
-                    "wheat refuses " + wrong.get().getRegisteredName());
+            h.assertTrue(FieldPlanting.tryPlant(level, h.absolutePos(p), picky, null) == FieldPlanting.Result.REFUSED,
+                    "clayreed refuses " + wrong.get().getRegisteredName());
         }
 
         h.succeed();

@@ -12,7 +12,7 @@
   "conditions": [
     {
       "type": "cultivar:humidity",
-      "value": "watery",
+      "value": "wet",
       "comparison": "at_least",
       "tolerance": 0
     }

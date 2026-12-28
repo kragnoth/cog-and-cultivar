@@ -92,7 +92,7 @@ Copy `cultivar_scaffold/` into `<world>/datapacks/` (or a global-datapack mod's 
 contents of `cultivar_scaffold/data/` into `kubejs/data/` instead; that loads for every world and needs no
 `pack.mcmeta`.
 
-Then leave and rejoin the world (or restart the server). Plants, mutations, soils, blights, fertilizers and soil conditioners are
+Then leave and rejoin the world (or restart the server). Plants, mutations, soils, weeds, fertilizers and soil conditioners are
 datapack registries, which Minecraft reads when a world loads; `/reload` does not refresh them.
 Everything is plain JSON, so keep editing it by hand from here. Field reference: `docs/design-spec.md` §2 and the
 shipped files under `data/minecraft/cultivar/` in the mod jar.
@@ -122,13 +122,20 @@ item's effect and counts soils it can bring into range on each plant's Growing p
   dry farmland reads one step drier. Mud is flooded; coarse dirt is dry.
 - **Resource crops** are ordinary plants: copy one of `data/cultivar/cultivar/plant/ferrous_bloom.json`, point its product
   at your metal's crushed ore (or nugget) and add a mutation. Give it a `chance` below 1 to keep yields modest.
-- **Knowledge** belongs to each player and is filled from Botanical Ledgers. JEI's Crossbreeding category only
-  shows a cross once the player knows the child and both parents. Op commands, handy for testing or quest rewards:
+- **Knowledge** belongs to each player and is filled from Botanical Ledgers. JEI's Crossbreeding category
+  shows a cross once the player knows both parents (`genetics.showReachableCrosses`; off = the child too). Op commands, handy for testing or quest rewards:
   `/cultivar knowledge grant <players> all|<plant>`, `/cultivar knowledge revoke <players> all|<plant>`,
   `/cultivar knowledge list <player>`. Set `genetics.revealAllMutations = true` in `cultivar-server.toml` to show
   every cross in JEI and the Ledger.
-- **Blights** (`data/<ns>/cultivar/weed/*.json`) take an optional `habitat` list of growth conditions; a blight only
-  takes root where it fits. `rake_products` drop when a mature blight is cleared with a hoe.
+- **Preferences or needs:** add `"slows": true` to a soil requirement (humidity, acidity, nutrients) and a plant still
+  grows where it isn't met, at `growth.wrongSoilSpeed` (default 0.5). Without it the plant won't grow there at all.
+  The vanilla and Delight crops use preferences; the mod's own crops have hard needs.
+- **Lucky weeds** (`data/<ns>/cultivar/weed/*.json`) turn up beside crops and on empty trellises, on farmland too. They
+  are meant to be rare and worth finding: `spawn_chance` is per random tick (the shipped ones use 0.0005) and
+  `rake_products` is what picking a ripe one gives. An optional `habitat` list of growth conditions limits where one
+  turns up. `lethal` and `aggressive` weeds still set crops back or spread; none of the shipped ones do.
+  Server config: `growth.weedsEnabled`, `growth.weedChance` (1 = as shipped), `planter_bed.weedMultiplier` (0 = none).
+- **Seeds from hand harvests:** `genetics.handHarvestSeeds` (default on) gives one seed per right-click harvest.
 - **Advancements and quests** can use the `cultivar:learned_plant` trigger: optional `plant` (that species was
   learned), `bred: true` (any bred species), `complete: true` (every species known).
 - **Seed colours** are automatic: each species' seed is tinted from its first product's sprite. Set

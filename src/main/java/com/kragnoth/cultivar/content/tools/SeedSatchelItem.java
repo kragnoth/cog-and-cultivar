@@ -144,6 +144,25 @@ public class SeedSatchelItem extends Item {
         return true;
     }
 
+    /**
+     * The seed a hand harvest gives ({@code handHarvestSeeds}): into a Seed Satchel in either hand if it fits, else
+     * into {@code drops}. Call with the genome the plant had when it was picked.
+     */
+    public static void handSeed(Player player, Genome genome, boolean assayed, java.util.function.Consumer<ItemStack> drops) {
+        if (!CultivarServerConfig.HAND_HARVEST_SEEDS.get()) {
+            return;
+        }
+        ItemStack seed = CultivarSeedItem.of(genome, assayed);
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack satchel = player.getItemInHand(hand);
+            if (satchel.getItem() instanceof SeedSatchelItem && insert(satchel, seed) > 0) {
+                player.level().playSound(null, player.blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.5f, 1.2f);
+                return;
+            }
+        }
+        drops.accept(seed);
+    }
+
     /** Inserts as many of {@code seeds} as fit; returns how many were taken. */
     public static int insert(ItemStack satchel, ItemStack seeds) {
         Genome genome = seeds.get(CoreModule.GENOME.get());
@@ -338,8 +357,7 @@ public class SeedSatchelItem extends Item {
                 ItemStack satchel = ctx.getItemInHand();
                 Genome genome = crop.genome();
                 List<ItemStack> drops = new ArrayList<>();
-                gatherSeeds(crop, level.getRandom(), drops::add,
-                        seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
+                gather(ctx.getPlayer(), deployer, satchel, crop.plant(), level, drops);
                 com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(ctx.getPlayer(), at, genome, drops).forEach(drop -> Block.popResource(level, at, drop));
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
@@ -363,6 +381,20 @@ public class SeedSatchelItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** A player always gets a seed (into the satchel); a Deployer, or anyone with that switched off, by chance. */
+    private static void gather(Player player, boolean deployer, ItemStack satchel, com.kragnoth.cultivar.content.crop.plant.PlantCore plant,
+                               Level level, List<ItemStack> drops) {
+        if (!deployer && CultivarServerConfig.HAND_HARVEST_SEEDS.get()) {
+            Genome genome = plant.genome();
+            if (plant.harvest(drops::add)) {
+                handSeed(player, genome, plant.isAssayed(), drops::add);
+            }
+            return;
+        }
+        gatherSeeds(plant, level.getRandom(), drops::add,
+                seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
+    }
+
     /** Field crops: gather from a ripe one like a trellis crop; plant the next seed onto bare soil. */
     private InteractionResult useOnField(UseOnContext ctx) {
         Level level = ctx.getLevel();
@@ -378,8 +410,7 @@ public class SeedSatchelItem extends Item {
                 boolean deployer = ctx.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer || ctx.getPlayer() == null;
                 Genome genome = field.get().plant().genome();
                 List<ItemStack> drops = new ArrayList<>();
-                gatherSeeds(field.get().plant(), level.getRandom(), drops::add,
-                        seed -> deployer ? seed : seed.copyWithCount(seed.getCount() - insert(satchel, seed)));
+                gather(ctx.getPlayer(), deployer, satchel, field.get().plant(), level, drops);
                 com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(ctx.getPlayer(), at, genome, drops).forEach(drop -> Block.popResource(level, at, drop));
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }

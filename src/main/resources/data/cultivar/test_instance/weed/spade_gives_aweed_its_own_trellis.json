@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "cultivar:planter_bed/beds_keep_crops_free_of_weeds",
+  "function": "cultivar:weed/spade_gives_aweed_its_own_trellis",
   "environment": "cultivar:noon",
   "structure": "cultivar:empty",
   "max_ticks": 100

@@ -1,21 +1,27 @@
 {
   "stages": 4,
-  "growth_chance": 0.5,
-  "spawn_chance": 0.03,
-  "lethal": true,
+  "growth_chance": 0.08,
+  "spawn_chance": 0.0005,
+  "lethal": false,
   "aggressive": false,
   "rake_products": [
     {
-      "item": "minecraft:stick",
-      "min": 1,
-      "max": 2,
-      "chance": 0.5
+      "item": "minecraft:raw_iron",
+      "min": 6,
+      "max": 12,
+      "chance": 1.0
     },
     {
-      "item": "minecraft:iron_nugget",
+      "item": "minecraft:raw_copper",
+      "min": 8,
+      "max": 16,
+      "chance": 1.0
+    },
+    {
+      "item": "minecraft:diamond",
       "min": 1,
       "max": 1,
-      "chance": 0.05
+      "chance": 0.1
     }
   ],
   "textures": [

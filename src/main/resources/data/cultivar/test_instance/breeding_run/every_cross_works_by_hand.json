@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:breeding_run/every_cross_works_by_hand",
+  "environment": "cultivar:breeding_run",
+  "structure": "cultivar:empty",
+  "max_ticks": 12000
+}

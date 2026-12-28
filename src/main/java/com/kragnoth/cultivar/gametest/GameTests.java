@@ -23,6 +23,7 @@ public final class GameTests {
 
     private static final List<Class<?>> CLASSES = List.of(
             AssayTests.class,
+            BreedingRunTests.class,
             ClocheLightTests.class,
             CompatDataTests.class,
             CreateFarmingTests.class,
@@ -43,6 +44,7 @@ public final class GameTests {
             SprinklerTests.class,
             ToolTests.class,
             TrialBedTests.class,
+            WeedTests.class,
             WorldgenTests.class);
 
     private GameTests() {}

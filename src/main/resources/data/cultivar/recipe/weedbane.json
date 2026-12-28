@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:charcoal",
+    "minecraft:bone_meal",
+    "#minecraft:small_flowers"
+  ],
+  "result": {
+    "id": "cultivar:weedbane",
+    "count": 8
+  }
+}

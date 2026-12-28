@@ -29,7 +29,7 @@ import java.util.List;
 
 /**
  * A Cultivar plant growing straight on soil, no trellis: a {@link PlantCore} and nothing else. It grows, uses
- * Strength (tolerance, Hardy) and Gain (yield) like a trellis crop, but never breeds, spreads or gets blight.
+ * Strength (tolerance, Hardy) and Gain (yield) like a trellis crop, but never breeds or spreads.
  * The block's {@code age} (0–7) mirrors growth so other mods and vanilla crop logic can read it.
  */
 public class FieldCropBlockEntity extends BlockEntity implements CropView, IHaveGoggleInformation {
@@ -161,7 +161,7 @@ public class FieldCropBlockEntity extends BlockEntity implements CropView, IHave
 
     // ---------------------------------------------------------------- ticking
 
-    /** The shared crop tick steps; weeds and breeding are trellis-only steps, so only growth runs here. */
+    /** The shared crop tick steps; breeding is a trellis-only step. */
     public void randomTick(ServerLevel level, RandomSource random) {
         CropTickPhases.run(new CropTickContext(this, plant, level, random, InfluenceEffects.NONE));
     }

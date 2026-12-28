@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:breeding_run/planter_beds_take_aline_to_the_top",
+  "environment": "cultivar:breeding_run",
+  "structure": "cultivar:empty",
+  "max_ticks": 400
+}

@@ -14,6 +14,7 @@ import java.util.Optional;
 /**
  * Soil property requirements. No registered soil under the crop is always INFERTILE.
  * <pre>{"type": "cultivar:humidity", "value": "wet", "comparison": "equal", "tolerance": 0.15}</pre>
+ * With {@code "slows": true} it is a preference: missing it slows the plant instead of stopping it.
  */
 public final class SoilConditions {
     private SoilConditions() {}
@@ -43,7 +44,7 @@ public final class SoilConditions {
                 .isPresent() ? GrowthResponse.FERTILE : GrowthResponse.INFERTILE;
     }
 
-    public record Humidity(SoilLevels.Humidity value, ToleranceWindow.Comparison comparison, double tolerance)
+    public record Humidity(SoilLevels.Humidity value, ToleranceWindow.Comparison comparison, double tolerance, boolean slows)
             implements GrowthCondition {
         @Override
         public boolean isSoilProperty() {
@@ -53,12 +54,23 @@ public final class SoilConditions {
         public static final MapCodec<Humidity> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 SoilLevels.Humidity.CODEC.fieldOf("value").forGetter(Humidity::value),
                 ToleranceWindow.Comparison.CODEC.optionalFieldOf("comparison", ToleranceWindow.Comparison.EQUAL).forGetter(Humidity::comparison),
-                Codec.doubleRange(0, 4).optionalFieldOf("tolerance", 0.15).forGetter(Humidity::tolerance)
+                Codec.doubleRange(0, 4).optionalFieldOf("tolerance", 0.15).forGetter(Humidity::tolerance),
+                Codec.BOOL.optionalFieldOf("slows", false).forGetter(Humidity::slows)
         ).apply(i, Humidity::new));
 
         @Override
         public GrowthConditionType<?> type() {
             return CoreConditions.HUMIDITY.get();
+        }
+
+        @Override
+        public boolean onlySlows() {
+            return slows;
+        }
+
+        @Override
+        public java.util.Optional<net.minecraft.network.chat.Component> howTo() {
+            return HowTo.humidity(value, comparison);
         }
 
         @Override
@@ -77,7 +89,7 @@ public final class SoilConditions {
         }
     }
 
-    public record Acidity(SoilLevels.Acidity value, ToleranceWindow.Comparison comparison, double tolerance)
+    public record Acidity(SoilLevels.Acidity value, ToleranceWindow.Comparison comparison, double tolerance, boolean slows)
             implements GrowthCondition {
         @Override
         public boolean isSoilProperty() {
@@ -87,12 +99,23 @@ public final class SoilConditions {
         public static final MapCodec<Acidity> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 SoilLevels.Acidity.CODEC.fieldOf("value").forGetter(Acidity::value),
                 ToleranceWindow.Comparison.CODEC.optionalFieldOf("comparison", ToleranceWindow.Comparison.EQUAL).forGetter(Acidity::comparison),
-                Codec.doubleRange(0, 4).optionalFieldOf("tolerance", 0.2).forGetter(Acidity::tolerance)
+                Codec.doubleRange(0, 4).optionalFieldOf("tolerance", 0.2).forGetter(Acidity::tolerance),
+                Codec.BOOL.optionalFieldOf("slows", false).forGetter(Acidity::slows)
         ).apply(i, Acidity::new));
 
         @Override
         public GrowthConditionType<?> type() {
             return CoreConditions.ACIDITY.get();
+        }
+
+        @Override
+        public boolean onlySlows() {
+            return slows;
+        }
+
+        @Override
+        public java.util.Optional<net.minecraft.network.chat.Component> howTo() {
+            return HowTo.acidity(value, comparison);
         }
 
         @Override
@@ -111,7 +134,7 @@ public final class SoilConditions {
         }
     }
 
-    public record Nutrients(SoilLevels.Nutrients value, ToleranceWindow.Comparison comparison, double tolerance)
+    public record Nutrients(SoilLevels.Nutrients value, ToleranceWindow.Comparison comparison, double tolerance, boolean slows)
             implements GrowthCondition {
         @Override
         public boolean isSoilProperty() {
@@ -121,12 +144,23 @@ public final class SoilConditions {
         public static final MapCodec<Nutrients> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 SoilLevels.Nutrients.CODEC.fieldOf("value").forGetter(Nutrients::value),
                 ToleranceWindow.Comparison.CODEC.optionalFieldOf("comparison", ToleranceWindow.Comparison.AT_LEAST).forGetter(Nutrients::comparison),
-                Codec.doubleRange(0, 4).optionalFieldOf("tolerance", 0.1).forGetter(Nutrients::tolerance)
+                Codec.doubleRange(0, 4).optionalFieldOf("tolerance", 0.1).forGetter(Nutrients::tolerance),
+                Codec.BOOL.optionalFieldOf("slows", false).forGetter(Nutrients::slows)
         ).apply(i, Nutrients::new));
 
         @Override
         public GrowthConditionType<?> type() {
             return CoreConditions.NUTRIENTS.get();
+        }
+
+        @Override
+        public boolean onlySlows() {
+            return slows;
+        }
+
+        @Override
+        public java.util.Optional<net.minecraft.network.chat.Component> howTo() {
+            return HowTo.nutrients(value, comparison);
         }
 
         @Override

@@ -200,6 +200,10 @@ Parents that can't grow in the child's habitat (e.g. potatoes in the dark) are b
 
 ### 2.6 Weeds
 
+> **Now: lucky weeds.** The behaviour below is history. Weeds are rare finds (0.0005 per random tick) on trellises and field
+> crops alike. They never harm the crop, ripen beside it and are picked with a right-click. The Transplanting Spade moves one
+> to an empty trellis of its own, where it regrows after every picking. Weedbane keeps new ones off a 3x3.
+
 **Does:** Untended crops (and empty sticks) grow weeds that can regress or kill plants and spread.
 
 **How:**

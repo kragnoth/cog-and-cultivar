@@ -21,14 +21,16 @@
     {
       "type": "cultivar:humidity",
       "value": "damp",
+      "comparison": "at_least",
       "tolerance": 0.15,
-      "comparison": "at_least"
+      "slows": true
     },
     {
       "type": "cultivar:nutrients",
       "value": "high",
       "comparison": "at_least",
-      "tolerance": 0.1
+      "tolerance": 0.1,
+      "slows": true
     }
   ],
   "render": {

@@ -15,12 +15,6 @@
       "value": "damp",
       "comparison": "at_least",
       "tolerance": 0
-    },
-    {
-      "type": "cultivar:light",
-      "min": 9,
-      "max": 14,
-      "tolerance": 0
     }
   ]
 }

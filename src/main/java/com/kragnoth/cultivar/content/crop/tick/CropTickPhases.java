@@ -53,7 +53,11 @@ public final class CropTickPhases {
     // ---- built-in phases: trellis-only ones delegate to the entity's own (tested) logic ----
 
     private static boolean weeds(CropTickContext ctx) {
-        return ctx.trellis().map(crop -> !ctx.onIdealHost() && crop.tickWeeds(ctx.level(), ctx.random(), ctx.fx())).orElse(false);
+        if (!ctx.onIdealHost()) {
+            ctx.trellis().ifPresentOrElse(crop -> crop.tickWeeds(ctx.level(), ctx.random(), ctx.fx()),
+                    () -> ctx.plant().tickWeeds(ctx.level(), ctx.random(), ctx.fx()));
+        }
+        return false; // a weed grows beside the crop, it doesn't take its turn
     }
 
     private static boolean breeding(CropTickContext ctx) {

@@ -6,7 +6,7 @@
   "conditions": [
     {
       "type": "cultivar:light",
-      "min": 12,
+      "min": 10,
       "max": 15,
       "tolerance": 0
     }

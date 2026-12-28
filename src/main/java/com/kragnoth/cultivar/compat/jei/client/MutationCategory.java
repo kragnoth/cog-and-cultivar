@@ -105,5 +105,11 @@ final class MutationCategory implements IRecipeCategory<MutationCategory.Cross> 
             g.text(font, LedgerScreen.describe(condition), 0, y, 0x404040, false);
             y += 10;
         }
+        if (m.conditions().size() == 1) { // room for how to meet it
+            for (var line : m.conditions().getFirst().howTo().map(how -> font.split(how, WIDTH)).orElse(java.util.List.of())) {
+                g.text(font, line, 0, y, 0x707070, false);
+                y += 9;
+            }
+        }
     }
 }

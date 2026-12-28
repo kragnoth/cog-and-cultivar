@@ -27,15 +27,10 @@
     },
     {
       "type": "cultivar:humidity",
-      "value": "watery",
+      "value": "wet",
       "comparison": "at_least",
-      "tolerance": 0.15
-    },
-    {
-      "type": "cultivar:acidity",
-      "value": "slightly_acidic",
-      "comparison": "at_most",
-      "tolerance": 0.25
+      "tolerance": 0.15,
+      "slows": true
     }
   ],
   "render": {

@@ -14,7 +14,7 @@ How features plug into Cog & Cultivar without editing shared classes. Addons can
 
 **Trellis-free (decorative) crops.** A `field_crop` block + block entity owning a `PlantCore` with a `Host` whose
 `blocksAvailable()` is the plant's height room and `strengthBonus()` is 0. Strength (tolerance, Hardy) and Gain
-(yield) come for free from `PlantCore`; no weeds, no breeding, no spread (those live only in the trellis entity).
+(yield) and lucky weeds come from `PlantCore`; no breeding, no spread (those live only in the trellis entity).
 Implement `PlantHolder` on the block and conditioners, the Sprinkler and Create harvesters work with no further
 changes. Planting rules: `PlantCore.response(false)` before placing, the same check the trellis uses.
 

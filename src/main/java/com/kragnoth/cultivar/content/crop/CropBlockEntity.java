@@ -53,12 +53,12 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * One trellis: a {@link PlantCore} (the plant: genome, stage, growth, harvest) plus what only a trellis does: weeds,
+ * One trellis: a {@link PlantCore} (the plant: genome, stage, growth, harvest) plus what only a trellis does:
  * cross-breeding on a grafting frame, stacked segments for tall plants, influence caching and client sync.
  * Logic runs only from {@link #randomTick} and player interaction; there is no ticker.
  */
 public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformation, com.kragnoth.cultivar.api.crop.CropView {
-    /** The plant itself (genome, stage, growth, harvest); the trellis adds weeds, breeding and stacking. */
+    /** The plant itself (genome, stage, growth, harvest); the trellis adds breeding and stacking. */
     private final PlantCore plant = new PlantCore(new PlantCore.Host() {
         @Override
         public Level level() {
@@ -90,9 +90,6 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
             CropBlockEntity.this.changed();
         }
     });
-    @Nullable
-    private Holder<Weed> weed;
-    private int weedStage;
 
     public CropBlockEntity(BlockPos pos, BlockState state) {
         super(CropModule.CROP_BE.get(), pos, state);
@@ -115,8 +112,9 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         return plant.hasPlant();
     }
 
+    /** A weed worth clearing: a ripe one to pick, or a harmful one. One still growing is left alone. */
     public boolean hasWeed() {
-        return weed != null;
+        return plant.hasRipeWeed() || weed() != null && (weed().value().lethal() || weed().value().aggressive());
     }
 
     @Override
@@ -125,12 +123,12 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     }
 
     public int weedStage() {
-        return weedStage;
+        return plant.weedStage();
     }
 
     @Nullable
     public Holder<Weed> weed() {
-        return weed;
+        return plant.weed();
     }
 
     @Override
@@ -382,12 +380,11 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     }
 
     /**
-     * Display only (Ponder scenes): shows {@code shown} at {@code atStage}, or an empty trellis when null. Clears blight,
+     * Display only (Ponder scenes): shows {@code shown} at {@code atStage}, or an empty trellis when null. Clears weeds,
      * no planting rules or side effects beyond the usual sync.
      */
     public void setDisplay(@Nullable Genome shown, int atStage) {
-        weed = null;
-        weedStage = 0;
+        plant.setWeed(null, 0);
         plant.set(shown, atStage, shown != null);
     }
 
@@ -397,22 +394,6 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     }
 
     public record Uprooted(Genome genome, int stage, boolean assayed) {}
-
-    /** Knocks the weed back one stage (a mature one drops its rake products first); a stage-0 weed is removed. */
-    public boolean regressWeed(Consumer<ItemStack> drops) {
-        if (weed == null) {
-            return false;
-        }
-        if (weedStage > 0) {
-            if (level != null && weedStage >= weed.value().stages() - 1) {
-                PlantCore.roll(weed.value().rakeProducts(), drops, level.getRandom());
-            }
-            weedStage--;
-            changed();
-            return true;
-        }
-        return clearWeeds(drops);
-    }
 
     /** Harvests a mature plant: product rolls by gain, then back to the after-harvest stage. */
     public boolean harvest(Consumer<ItemStack> drops) {
@@ -425,22 +406,17 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
 
     /** Sets a weed directly (commands, tests, scene setup). */
     public void setWeed(@Nullable Holder<Weed> newWeed, int newStage) {
-        weed = newWeed;
-        weedStage = newWeed == null ? 0 : Math.max(0, Math.min(newStage, newWeed.value().stages() - 1));
-        changed();
+        plant.setWeed(newWeed, newStage);
     }
 
-    /** Removes weeds; a mature weed drops its rake products. */
+    /** Removes a weed; a ripe one is picked instead, and keeps growing if it has the trellis to itself. */
     public boolean clearWeeds(Consumer<ItemStack> drops) {
-        if (weed == null || level == null) {
+        if (weed() == null || level == null) {
             return false;
         }
-        if (weedStage >= weed.value().stages() - 1) {
-            PlantCore.roll(weed.value().rakeProducts(), drops, level.getRandom());
+        if (!plant.pickWeed(drops)) {
+            plant.setWeed(null, 0);
         }
-        weed = null;
-        weedStage = 0;
-        changed();
         return true;
     }
 
@@ -466,88 +442,22 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         CropTickPhases.run(new CropTickContext(this, plant, level, random, influence()));
     }
 
-    /** Blights whose habitat this trellis meets: the soil (with its water/cloche/heat shifts) and the light here. */
     public List<Holder<Weed>> eligibleWeeds() {
-        if (level == null) {
-            return List.of();
-        }
-        Optional<Soil> soil = soil();
-        if (soil.isEmpty()) {
-            return List.of();
-        }
-        GrowthContext ctx = growthContext(soil);
-        List<Holder<Weed>> out = new java.util.ArrayList<>();
-        level.registryAccess().lookupOrThrow(CultivarRegistries.WEED).listElements().forEach(w -> {
-            if (GrowthCondition.testAll(w.value().habitat(), ctx, 1) == GrowthResponse.FERTILE) {
-                out.add(w);
-            }
-        });
-        return out;
+        return plant.eligibleWeeds();
     }
 
-    /** The soil host's weed multiplier for the crop at {@code pos} (1 on plain soil). */
-    private static double weedMultiplier(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
-        BlockPos below = pos.below();
-        return level.getBlockState(below).getBlock() instanceof com.kragnoth.cultivar.api.soil.SoilHost host
-                ? host.weedMultiplier(level, below) : 1.0;
-    }
-
-    /** Weed spawn/growth/spread for this tick; true if a weed event consumed it. Called by the weeds phase. */
-    public boolean tickWeeds(ServerLevel level, RandomSource random, InfluenceEffects fx) {
-        if (!CultivarServerConfig.WEEDS_ENABLED.get()) {
-            return false;
-        }
-        double hostWeeds = weedMultiplier(level, worldPosition);
-        if (hostWeeds <= 0) {
-            if (weed != null) { // a bed keeps its crop clean: any blight that got in is cleared
-                weed = null;
-                weedStage = 0;
-                changed();
-            }
-            return false;
-        }
-        ResourceKey<Stat> resistance = CoreModule.STRENGTH.getKey(); // Strength also resists weeds
-        double chance = GrowthMath.weedChance(plant.hasPlant(), stat(resistance), Genetics.max(resistance), fx) * hostWeeds;
-        if (random.nextDouble() >= chance) {
-            return false;
-        }
-        if (weed == null) {
-            List<Holder<Weed>> weeds = eligibleWeeds();
-            if (!weeds.isEmpty()) {
-                Holder<Weed> candidate = weeds.get(random.nextInt(weeds.size()));
-                if (random.nextDouble() < candidate.value().spawnChance()) {
-                    weed = candidate;
-                    weedStage = 0;
-                    changed();
-                }
-            }
-            return true;
-        }
-        Weed w = weed.value();
-        if (weedStage < w.stages() - 1) {
-            double soilModifier = soil().map(Soil::growthModifier).orElse(1f);
-            if (random.nextDouble() < w.growthChance() * soilModifier) {
-                weedStage++;
-                changed();
-            }
-            return true;
-        }
-        if (w.lethal() && plant.hasPlant() && plant.stage() > 0) {
-            plant.setStage(plant.stage() - 1);
-        }
-        if (w.aggressive()) {
+    /** One random tick of weeds. A ripe aggressive one (datapacks) also spreads to neighbouring trellises. */
+    public void tickWeeds(ServerLevel level, RandomSource random, InfluenceEffects fx) {
+        plant.tickWeeds(level, random, fx);
+        if (plant.hasRipeWeed() && weed().value().aggressive() && random.nextInt(4) == 0) {
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 BlockPos np = worldPosition.relative(dir);
                 if (level.isLoaded(np) && level.getBlockEntity(np) instanceof CropBlockEntity neighbour
-                        && neighbour.weed == null && !neighbour.isSegment() && random.nextBoolean()
-                        && random.nextDouble() < weedMultiplier(level, np)) {
-                    neighbour.weed = weed;
-                    neighbour.weedStage = 0;
-                    neighbour.changed();
+                        && neighbour.weed() == null && !neighbour.plant.isWarded() && !neighbour.isSegment() && random.nextBoolean()) {
+                    neighbour.setWeed(weed(), 0);
                 }
             }
         }
-        return true;
     }
 
     /** One breeding attempt on a grafting frame. Called by the breeding phase and by fertilizer. */
@@ -556,7 +466,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         List<Genome> known = new ArrayList<>(4);
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             BlockPos np = worldPosition.relative(dir);
-            if (level.isLoaded(np) && level.getBlockEntity(np) instanceof CropBlockEntity n && n.isMature() && n.weed == null) {
+            if (level.isLoaded(np) && level.getBlockEntity(np) instanceof CropBlockEntity n && n.isMature()) {
                 parents.add(n.genome());
                 if (n.isAssayed()) {
                     known.add(n.genome());
@@ -608,10 +518,6 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         if (!activeInfluences.isEmpty()) {
             tag.store("influences", InfluenceLookup.Active.CODEC.listOf(), activeInfluences);
         }
-        if (weed != null) {
-            tag.store("weed", RegistryFixedCodec.create(CultivarRegistries.WEED), weed);
-            tag.putInt("weed_stage", weedStage);
-        }
     }
 
     @Override
@@ -619,8 +525,6 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         super.loadAdditional(tag);
         // Entries removed from datapacks fail to decode: the plant or weed is dropped instead of crashing.
         plant.load(tag);
-        weed = tag.read("weed", RegistryFixedCodec.create(CultivarRegistries.WEED)).orElse(null);
-        weedStage = weed == null ? 0 : tag.getIntOr("weed_stage", 0);
         activeInfluences = tag.read("influences", InfluenceLookup.Active.CODEC.listOf()).orElse(List.of());
     }
 
@@ -661,7 +565,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     /** Create Engineer's Goggles readout (the crop readout; the Loupe was folded into goggles). Client-side, synced state only. */
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean isPlayerSneaking) {
-        if (!plant.hasPlant() && weed == null && activeInfluences.isEmpty() && !isCross()) {
+        if (!plant.hasPlant() && weed() == null && activeInfluences.isEmpty() && !isCross()) {
             return false;
         }
         CropInfo.lines(this).forEach(line -> tooltip.add(Component.literal("    ").append(line)));

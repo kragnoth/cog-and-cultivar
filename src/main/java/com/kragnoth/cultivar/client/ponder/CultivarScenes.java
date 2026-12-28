@@ -176,7 +176,7 @@ public final class CultivarScenes {
         weed(scene, f, "cultivar:rust_rot", 2);
         scene.world().modifyBlockEntityNBT(util.select().position(f), CropBlockEntity.class, tag -> { }, true);
         scene.idle(10);
-        scene.overlay().showText(90).text("Blight on a crop stops it from spreading or breeding. Clear it with a hoe; let it ripen first and it drops something useful.")
+        scene.overlay().showText(90).text("Now and then a lucky weed turns up beside a crop. It does no harm. Pick it ripe for a haul, or move it to its own trellis with a Transplanting Spade and it keeps growing back.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget().colored(PonderPalette.RED).attachKeyFrame();
         scene.idle(60);
         scene.overlay().showControls(util.vector().topOf(f), Pointing.DOWN, 30).rightClick().withItem(new ItemStack(Items.IRON_HOE));
@@ -203,7 +203,7 @@ public final class CultivarScenes {
         crop(scene, util, p2, "minecraft:carrot", 2, 7);
         scene.overlay().showText(90).text("Every seed carries four stats, each from 1 to 10.").independent(10).attachKeyFrame();
         scene.idle(30);
-        scene.overlay().showText(140).text("Gain: more produce per harvest. Growth: ripens faster. Strength: copes with worse soil and light and fends off blight; at 10 it grows on any soil. Vigor: crosses more readily and passes on better stats.")
+        scene.overlay().showText(140).text("Gain: more produce per harvest. Growth: ripens faster. Strength: copes with worse soil and light; at 10 it grows on any soil. Vigor: crosses more readily and passes on better stats.")
                 .independent(40);
         scene.idle(150);
 
@@ -430,7 +430,7 @@ public final class CultivarScenes {
             }
             scene.idle(5);
         }
-        scene.overlay().showText(90).text("It grows like a normal crop, using its Growth, Gain and Strength, but it never spreads, crosses or gets blight.")
+        scene.overlay().showText(90).text("It grows like a normal crop, using its Growth, Gain and Strength, but it never spreads or crosses.")
                 .pointAt(util.vector().topOf(b)).placeNearTarget();
         scene.idle(100);
 
@@ -469,7 +469,7 @@ public final class CultivarScenes {
                 .withItem(new ItemStack(com.kragnoth.cultivar.content.cloche.ClocheModule.BELL_CLOCHE.get()));
         scene.idle(10);
         cloche(scene, bell, com.kragnoth.cultivar.content.cloche.ClocheType.BELL);
-        scene.overlay().showText(90).text("A Bell Cloche on a single trellis: the crop grows 10% faster, its soil reads one step wetter, and no new blight takes hold.")
+        scene.overlay().showText(90).text("A Bell Cloche on a single trellis: the crop grows 10% faster and its soil reads one step wetter.")
                 .pointAt(util.vector().topOf(bell)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
 
@@ -610,7 +610,7 @@ public final class CultivarScenes {
             }
         }
         scene.idle(40);
-        scene.overlay().showText(100).text("It plants its best seeds, grows them blight-free, stacks trellises for tall crops, harvests into its outputs, and swaps in better seeds over time.")
+        scene.overlay().showText(100).text("It plants its best seeds, grows them, stacks trellises for tall crops, harvests into its outputs, and swaps in better seeds over time.")
                 .pointAt(util.vector().topOf(util.grid().at(3, 2, 2))).placeNearTarget().attachKeyFrame();
         scene.idle(110);
 
@@ -678,7 +678,7 @@ public final class CultivarScenes {
                 }
             }
         }
-        scene.overlay().showText(110).text("It grows them on a checkerboard of free trellises and grafting frames, with every habitat limit and all blight removed, and crosses them for real.")
+        scene.overlay().showText(110).text("It grows them on a checkerboard of free trellises and grafting frames, with every habitat limit removed, and crosses them for real.")
                 .pointAt(util.vector().topOf(util.grid().at(2, 2, 2))).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         sparkle(scene, util, util.grid().at(2, 2, 1));
