@@ -23,7 +23,10 @@ final class HowTo {
 
     static Optional<Component> acidity(SoilLevels.Acidity value, ToleranceWindow.Comparison comparison) {
         boolean alkaline = value.compareTo(SoilLevels.Acidity.NEUTRAL) > 0;
-        if (comparison == ToleranceWindow.Comparison.AT_LEAST || alkaline && comparison == ToleranceWindow.Comparison.EQUAL) {
+        if (alkaline && comparison == ToleranceWindow.Comparison.EQUAL) {
+            return hint("soul"); // lime would overshoot
+        }
+        if (comparison == ToleranceWindow.Comparison.AT_LEAST) {
             return hint("alkaline");
         }
         return hint(value.compareTo(SoilLevels.Acidity.ACIDIC) <= 0 ? "acidic" : "mild");

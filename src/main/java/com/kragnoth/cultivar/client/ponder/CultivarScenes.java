@@ -143,7 +143,7 @@ public final class CultivarScenes {
                 .pointAt(util.vector().topOf(f)).placeNearTarget().attachKeyFrame();
         scene.idle(90);
 
-        scene.overlay().showText(100).text("A Grafting Frame beside a single ripe crop slowly copies it. The higher the parent's Vigor, the sooner it happens.")
+        scene.overlay().showText(100).text("A Grafting Frame beside a single ripe crop slowly copies it. If another crop beside it is still growing, it waits to cross them.")
                 .pointAt(util.vector().centerOf(f)).placeNearTarget();
         scene.idle(70);
         frame(scene, f, false);
@@ -223,14 +223,14 @@ public final class CultivarScenes {
         grow(scene, util, f, "minecraft:carrot", 3, 1, 7);
         scene.idle(60);
 
-        scene.overlay().showText(80).text("Stats stay hidden until the seed is read in an Assayer.")
+        scene.overlay().showText(80).text("Stats stay hidden until the seed is read in an Assayer. Seedlings of assayed parents show theirs at once.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget().colored(PonderPalette.BLUE);
         scene.idle(90);
 
         scene.overlay().showControls(util.vector().topOf(f), Pointing.DOWN, 40).rightClick()
                 .withItem(new ItemStack(ToolsModule.SEED_SATCHEL.get()));
         scene.idle(10);
-        scene.overlay().showText(100).text("Bag the child's seed with a Seed Satchel (or take a Cutting), replace the weaker parent with it, and breed again.")
+        scene.overlay().showText(100).text("Right-click the seedling to take its seed; the frame stays ready. Replace the weaker parent with a better seed, and breed again.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget().attachKeyFrame();
         scene.idle(50);
         crop(scene, util, f, null, 1, 0);
@@ -257,7 +257,7 @@ public final class CultivarScenes {
         scene.overlay().showText(110).text("Vigor speeds everything up: at 1 a parent joins a cross about half the time, at 10 every time. Breed it up first.")
                 .independent(20);
         scene.idle(120);
-        scene.overlay().showText(90).text("When you're ready to automate, a Planter Bed breeds, ranks and keeps its best seeds by itself.")
+        scene.overlay().showText(90).text("When you're ready to automate, a Planter Bed breeds and keeps its best seeds, up to 8 in each stat. The last steps to 10 are made on your own frames.")
                 .independent(20);
         scene.idle(100);
         scene.markAsFinished();
@@ -286,7 +286,7 @@ public final class CultivarScenes {
         scene.overlay().showText(110).text("Each cross needs its habitat: the light at the frame and the soil under it. Outside it, the child just copies one parent.")
                 .pointAt(util.vector().centerOf(f)).placeNearTarget();
         scene.idle(120);
-        scene.overlay().showText(130).text("Parents and frame sit side by side, so they share the light. Crops grow at light 9 or more, mushrooms at 12 or less, so this pair crosses in twilight: light 9 to 11.")
+        scene.overlay().showText(130).text("Parents and frame sit side by side, so they share the light. If a parent needs light but the cross wants shade, fit a Shade Cloche on the frame.")
                 .pointAt(util.vector().topOf(p2)).placeNearTarget().colored(PonderPalette.BLUE);
         scene.idle(140);
 
@@ -302,7 +302,7 @@ public final class CultivarScenes {
         scene.overlay().showControls(util.vector().topOf(f), Pointing.DOWN, 40).rightClick()
                 .withItem(new ItemStack(LedgerModule.LEDGER.get()));
         scene.idle(10);
-        scene.overlay().showText(110).text("Record it with a Botanical Ledger. Once you know both parents and the child, the cross shows up in JEI.")
+        scene.overlay().showText(110).text("Record it with a Botanical Ledger. Once you know two parents, JEI and your goggles show what they can cross into.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget();
         scene.idle(120);
 
@@ -316,7 +316,7 @@ public final class CultivarScenes {
                 .pointAt(util.vector().topOf(6, 0, 2)).placeNearTarget().colored(PonderPalette.BLUE);
         scene.idle(100);
         scene.world().modifyBlock(d, s -> s.setValue(TrellisBlock.CLOCHE, true), false);
-        scene.overlay().showText(90).text("A Bell Cloche on the trellis: another step wetter.")
+        scene.overlay().showText(90).text("A Bell Cloche on the trellis or frame: another step wetter.")
                 .pointAt(util.vector().topOf(d)).placeNearTarget().colored(PonderPalette.BLUE);
         scene.idle(100);
         scene.world().setBlock(util.grid().at(5, 0, 1), Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true), false);

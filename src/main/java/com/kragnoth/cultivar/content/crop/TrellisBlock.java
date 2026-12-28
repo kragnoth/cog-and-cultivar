@@ -274,7 +274,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         if (genome.isPresent() && !state.getValue(CROSS) && !crop.hasPlant()) {
             if (!level.isClientSide() && crop.plant(genome.get(), stack)) {
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1f, 1f);
-                CropInfo.warnAfterPlanting(crop.plant(), player);
+                CropInfo.warnAfterPlanting(crop, player);
                 stack.consume(1, player);
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide());
@@ -309,6 +309,10 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         }
         if (!crop.isMature() && crop.plant().clickWeed(level, pos)) {
             return InteractionResult.SUCCESS;
+        }
+        // A seedling on its grafting frame: take the seed, keep the frame. Not with a block in hand (stacking trellises).
+        if (crop.isSeedling() && !(player.getMainHandItem().getItem() instanceof BlockItem)) {
+            return com.kragnoth.cultivar.content.tools.SeedSatchelItem.takeSeedling(level, crop, player) ? InteractionResult.sidedSuccess(level.isClientSide()) : InteractionResult.PASS;
         }
         if (crop.isMature()) {
             if (!level.isClientSide()) {
@@ -347,7 +351,8 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = new ArrayList<>();
-        drops.add(new ItemStack(asItem(), state.getValue(CROSS) ? 2 : 1));
+        drops.add(new ItemStack(asItem(),
+                params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof CropBlockEntity c ? c.trellises() : state.getValue(CROSS) ? 2 : 1));
         if (state.getValue(CLOCHE)) {
             drops.add(new ItemStack(state.getValue(CLOCHE_TYPE).item()));
         }

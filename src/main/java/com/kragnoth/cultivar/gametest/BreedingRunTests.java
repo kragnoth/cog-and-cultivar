@@ -264,12 +264,18 @@ public final class BreedingRunTests {
     /** By hand: frames between parents on farmland. Each better child replaces the weakest parent at once. */
     @GameTest(template = "empty", timeoutTicks = 400, batch = "breeding_run")
     public static void trellisesTakeALineToTheTop(GameTestHelper h) {
-        double one = byHand(h, 1), four = byHand(h, 4);
+        double one = byHand(h, 1, 1), four = byHand(h, 4, 1);
+        byHand(h, 1, 8);
+        byHand(h, 4, 8);
         h.assertTrue(one < 60 && four < one, "all stats 10 by hand within 60 h: " + one + " h with one frame, " + four + " h with four");
         h.succeed();
     }
 
-    private static double byHand(GameTestHelper h, int frames) {
+    private static Genome level(GameTestHelper h, int value) {
+        return FrameTests.level(wheat(h), value);
+    }
+
+    private static double byHand(GameTestHelper h, int frames, int from) {
         var level = h.getLevel();
         List<Double> half = new ArrayList<>(), full = new ArrayList<>();
         // A checkerboard: every frame touches parents.
@@ -281,7 +287,7 @@ public final class BreedingRunTests {
             List<CropBlockEntity> parents = new ArrayList<>(), crosses = new ArrayList<>();
             for (BlockPos p : parentSpots) {
                 parents.add(put(h, p, handSoils().getFirst(), wheat(h), false, false));
-                parents.getLast().plant().setStage(0);
+                parents.getLast().plant().set(level(h, from), 0, true);
             }
             for (BlockPos p : frameSpots) {
                 crosses.add(put(h, p, handSoils().getFirst(), wheat(h), false, false));
@@ -314,7 +320,7 @@ public final class BreedingRunTests {
             half.add(halfAt);
             full.add(ticks * MINUTES / 60);
         }
-        report("by hand, %d frame(s): all stats 5 in %.1f h, all 10 in %.1f h (median of 15; real hours of play)", frames, median(half), median(full));
+        report("by hand, %d frame(s), from all " + from + ": all stats 5 in %.1f h, all 10 in %.1f h (median of 15; real hours of play)", frames, median(half), median(full));
         return median(full);
     }
 
@@ -331,7 +337,7 @@ public final class BreedingRunTests {
     @GameTest(template = "empty", timeoutTicks = 400, batch = "breeding_run")
     public static void planterBedsTakeALineToTheTop(GameTestHelper h) {
         double slow = byBeds(h, 32), fast = byBeds(h, 256);
-        h.assertTrue(slow < 60 && fast < slow, "beds reach all 10: " + slow + " h at 32 RPM, " + fast + " h at 256 RPM");
+        h.assertTrue(slow < 60 && fast < slow, "beds reach their limit: " + slow + " h at 32 RPM, " + fast + " h at 256 RPM");
         h.succeed();
     }
 
@@ -354,8 +360,8 @@ public final class BreedingRunTests {
             double halfAt = -1;
             int cycles = 0;
             int cyclesPerTick = (int) Math.round(CYCLES * PlanterBedBlockEntity.workSpeed(rpm, true));
-            int best = 1;
-            while (best < 10 && cycles < 4000 * cyclesPerTick) {
+            int best = 1, target = com.kragnoth.cultivar.core.config.CultivarServerConfig.BED_BREED_MAX_STAT.get();
+            while (best < target && cycles < 4000 * cyclesPerTick) {
                 cycles++;
                 for (PlanterBedBlockEntity bed : beds) {
                     bed.work(level, true);
@@ -376,7 +382,7 @@ public final class BreedingRunTests {
             half.add(halfAt);
             full.add(cycles * MINUTES / 60 / cyclesPerTick);
         }
-        report("3x3 Planter Beds at %d RPM: all stats 5 in %.1f h, all 10 in %.1f h (median of 5; real hours)", rpm, median(half), median(full));
+        report("3x3 Planter Beds at %d RPM: all stats 5 in %.1f h, at their limit (8) in %.1f h (median of 5; real hours)", rpm, median(half), median(full));
         return median(full);
     }
 }

@@ -172,7 +172,11 @@ public class SeedSatchelItem extends Item {
         if (count == 0) {
             return;
         }
-        ItemStack seeds = CultivarSeedItem.of(genome, assayed).copyWithCount(count);
+        bag(player, CultivarSeedItem.of(genome, assayed).copyWithCount(count), drops);
+    }
+
+    /** Puts seeds into a Seed Satchel in either hand as far as they fit, the rest into {@code drops}. */
+    private static void bag(Player player, ItemStack seeds, java.util.function.Consumer<ItemStack> drops) {
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack satchel = player.getItemInHand(hand);
             int stored = !seeds.isEmpty() && satchel.getItem() instanceof SeedSatchelItem ? insert(satchel, seeds) : 0;
@@ -184,6 +188,24 @@ public class SeedSatchelItem extends Item {
         if (!seeds.isEmpty()) {
             drops.accept(seeds);
         }
+    }
+
+    /** A player's click on a seedling: its seed goes to them and the grafting frame is set again. Both sides. */
+    public static boolean takeSeedling(Level level, CropBlockEntity crop, Player player) {
+        if (level.isClientSide()) {
+            return true;
+        }
+        BlockPos at = crop.getBlockPos();
+        Optional<ItemStack> seed = crop.takeSeedling();
+        seed.ifPresent(s -> {
+            if (player instanceof net.neoforged.neoforge.common.util.FakePlayer) { // Deployers drop it for funnels
+                Block.popResource(level, at, s);
+            } else {
+                bag(player, s, drop -> Block.popResource(level, at, drop));
+            }
+            level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1.3f);
+        });
+        return seed.isPresent();
     }
 
     /** Inserts as many of {@code seeds} as fit; returns how many were taken. */
@@ -385,6 +407,9 @@ public class SeedSatchelItem extends Item {
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
+        if (crop.isSeedling() && ctx.getPlayer() != null) {
+            return takeSeedling(level, crop, ctx.getPlayer()) ? InteractionResult.sidedSuccess(level.isClientSide()) : InteractionResult.PASS;
+        }
         if (crop.hasPlant() || level.getBlockState(ctx.getClickedPos()).getValue(TrellisBlock.CROSS)) {
             return InteractionResult.PASS;
         }
@@ -396,7 +421,9 @@ public class SeedSatchelItem extends Item {
         if (seed.isEmpty()) {
             return InteractionResult.PASS;
         }
-        crop.plant(seed.get().get(CoreModule.GENOME.get()), seed.get());
+        if (crop.plant(seed.get().get(CoreModule.GENOME.get()), seed.get())) {
+            com.kragnoth.cultivar.content.crop.CropInfo.warnAfterPlanting(crop, ctx.getPlayer());
+        }
         level.playSound(null, ctx.getClickedPos(), SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1f, 1f);
         return InteractionResult.CONSUME;
     }

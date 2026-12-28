@@ -34,4 +34,9 @@ public interface SoilHost {
     default double weedMultiplier(BlockGetter level, BlockPos pos) {
         return 1.0;
     }
+
+    /** The highest value a stat can climb to by breeding above this host. Values the parents already have still pass on. */
+    default int maxBredStat(BlockGetter level, BlockPos pos) {
+        return Integer.MAX_VALUE;
+    }
 }
