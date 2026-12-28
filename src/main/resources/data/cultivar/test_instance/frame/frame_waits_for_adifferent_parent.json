@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "cultivar:frame/frame_waits_for_adifferent_parent",
+  "environment": "cultivar:noon",
+  "structure": "cultivar:empty",
+  "max_ticks": 100
+}

@@ -91,6 +91,8 @@ public final class PlantCore {
     private Genome genome;
     private int stage;
     private boolean assayed;
+    /** Visible stats known from the plant's family; only an Assayer reads the hidden ones. */
+    private boolean seen;
     @Nullable
     private Holder<Weed> weed;
     private int weedStage;
@@ -135,9 +137,20 @@ public final class PlantCore {
         }
     }
 
-    /** Stats may be shown: the genome is known, or the server doesn't require assaying. */
+    public boolean isSeen() {
+        return seen && !assayed;
+    }
+
+    public void setSeen(boolean known) {
+        if (seen != known) {
+            seen = known;
+            host.changed();
+        }
+    }
+
+    /** Stats may be shown: the genome is assayed or known from its family, or the server doesn't require assaying. */
     public boolean statsKnown() {
-        return assayed || CultivarServerConfig.SPEC.isLoaded() && !CultivarServerConfig.REQUIRE_ASSAY.get();
+        return assayed || seen || CultivarServerConfig.SPEC.isLoaded() && !CultivarServerConfig.REQUIRE_ASSAY.get();
     }
 
     public int stat(ResourceKey<Stat> stat) {
@@ -153,6 +166,7 @@ public final class PlantCore {
     public void set(@Nullable Genome newGenome, int atStage, boolean known) {
         genome = newGenome;
         assayed = newGenome != null && known;
+        seen = false;
         stage = newGenome == null ? 0 : Math.max(0, Math.min(atStage, newGenome.species().value().matureStage()));
         host.changed();
     }
@@ -169,16 +183,16 @@ public final class PlantCore {
         if (genome == null) {
             return Optional.empty();
         }
-        Uprooted out = new Uprooted(genome, stage, assayed);
+        Uprooted out = new Uprooted(genome, stage, assayed, isSeen());
         set(null, 0, false);
         return Optional.of(out);
     }
 
-    public record Uprooted(Genome genome, int stage, boolean assayed) {}
+    public record Uprooted(Genome genome, int stage, boolean assayed, boolean seen) {}
 
     /** A seed of this plant: assayed when the plant's genome is known (it's the same genome). */
     public ItemStack seedStack() {
-        return CultivarSeedItem.of(genome, assayed);
+        return CultivarSeedItem.of(genome, assayed, seen);
     }
 
     // ---------------------------------------------------------------- environment
@@ -531,6 +545,7 @@ public final class PlantCore {
         if (assayed) {
             cutting.set(CoreModule.ASSAYED.get(), Unit.INSTANCE);
         }
+        CultivarSeedItem.markSeen(cutting, isSeen());
         drops.accept(cutting);
         setStage(stage - 1);
         return true;
@@ -555,6 +570,9 @@ public final class PlantCore {
         if (assayed) {
             tag.putBoolean("assayed", true);
         }
+        if (isSeen()) {
+            tag.putBoolean("seen", true);
+        }
         tag.storeNullable("genome", Genome.CODEC, genome);
         if (weed != null) {
             tag.store("weed", RegistryFixedCodec.create(CultivarRegistries.WEED), weed);
@@ -570,6 +588,7 @@ public final class PlantCore {
         genome = tag.read("genome", Genome.CODEC).orElse(null);
         stage = genome == null ? 0 : Math.min(tag.getIntOr("stage", 0), genome.species().value().matureStage());
         assayed = genome != null && tag.getBooleanOr("assayed", false);
+        seen = genome != null && tag.getBooleanOr("seen", false);
         weed = tag.read("weed", RegistryFixedCodec.create(CultivarRegistries.WEED)).orElse(null);
         weedStage = weed == null ? 0 : tag.getIntOr("weed_stage", 0);
         warded = tag.getBooleanOr("weedbane", false);

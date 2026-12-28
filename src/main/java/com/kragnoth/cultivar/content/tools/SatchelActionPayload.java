@@ -9,10 +9,10 @@ import net.minecraft.world.InteractionHand;
 
 /**
  * Client → server, from the Seed Satchel screen: act on the satchel in {@code hand}. {@code index} is the entry
- * (ignored by TOGGLE_COLLECT and VOID_UNASSAYED); the server re-validates everything.
+ * (ignored by TOGGLE_COLLECT, VOID_UNASSAYED and KEEP_BEST); the server re-validates everything.
  */
 public record SatchelActionPayload(InteractionHand hand, int index, Action action) implements CustomPacketPayload {
-    public enum Action { TAKE, VOID, VOID_UNASSAYED, TOGGLE_COLLECT }
+    public enum Action { TAKE, VOID, VOID_UNASSAYED, TOGGLE_COLLECT, KEEP_BEST }
 
     public static final Type<SatchelActionPayload> TYPE = new Type<>(Cultivar.id("satchel_action"));
     public static final StreamCodec<ByteBuf, SatchelActionPayload> STREAM_CODEC = StreamCodec.composite(

@@ -35,10 +35,23 @@ public class CultivarSeedItem extends Item {
         return stack;
     }
 
-    /** Whether this seed's stats may be shown (assayed, or assaying not required by the server). */
+    /** As {@link #of(Genome, boolean)}; {@code seen}: not assayed, but its visible stats are known from its family. */
+    public static ItemStack of(Genome genome, boolean assayed, boolean seen) {
+        ItemStack stack = of(genome, assayed);
+        markSeen(stack, seen && !assayed);
+        return stack;
+    }
+
+    public static void markSeen(ItemStack stack, boolean seen) {
+        if (seen) {
+            stack.set(CoreModule.SEEN.get(), Unit.INSTANCE);
+        }
+    }
+
+    /** Whether this seed's stats may be shown (assayed, known from its family, or assaying not required by the server). */
     public static boolean statsVisible(ItemStack stack) {
         boolean required = !CultivarServerConfig.SPEC.isLoaded() || CultivarServerConfig.REQUIRE_ASSAY.get();
-        return !required || stack.has(CoreModule.ASSAYED.get());
+        return !required || stack.has(CoreModule.ASSAYED.get()) || stack.has(CoreModule.SEEN.get());
     }
 
     @Override
@@ -69,10 +82,11 @@ public class CultivarSeedItem extends Item {
         if (!statsVisible(stack)) {
             tooltip.accept(Component.translatable("item.cultivar.seed.unassayed").withStyle(ChatFormatting.DARK_GRAY));
         } else {
-            var expression = Genetics.current();
-            CoreModule.STATS.getEntries().forEach(stat -> tooltip.accept(Component.translatable(
-                    "stat.cultivar." + stat.getId().getPath()).append(": " + Genetics.expressed(genome, stat.getKey(), expression))
+            CoreModule.STATS.getEntries().forEach(stat -> tooltip.accept(Genetics.describe(genome, stat.getKey(), stack.has(CoreModule.ASSAYED.get()))
                     .withStyle(ChatFormatting.GRAY)));
+            if (stack.has(CoreModule.SEEN.get())) {
+                tooltip.accept(Component.translatable("item.cultivar.seed.seen").withStyle(ChatFormatting.DARK_GRAY));
+            }
         }
         // What the species needs: not genetic, so shown whether or not the seed is assayed.
         List<Component> needs = new java.util.ArrayList<>();

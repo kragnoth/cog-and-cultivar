@@ -237,6 +237,7 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     private ItemStack result() {
         ItemStack out = inventory.getStackInSlot(SEED_IN).copyWithCount(1);
         out.set(CoreModule.ASSAYED.get(), Unit.INSTANCE);
+        out.remove(CoreModule.SEEN.get());
         return out;
     }
 

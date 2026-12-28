@@ -343,6 +343,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
             return false;
         }
         setAssayed(from.has(CoreModule.ASSAYED.get()));
+        plant.setSeen(from.has(CoreModule.SEEN.get()));
         return true;
     }
 
@@ -395,10 +396,10 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     /** Lifts the living plant out (genome + stage), leaving an empty trellis. Weeds stay behind. */
     public Optional<Uprooted> uproot() {
         seedling = false;
-        return plant.uproot().map(u -> new Uprooted(u.genome(), u.stage(), u.assayed()));
+        return plant.uproot().map(u -> new Uprooted(u.genome(), u.stage(), u.assayed(), u.seen()));
     }
 
-    public record Uprooted(Genome genome, int stage, boolean assayed) {}
+    public record Uprooted(Genome genome, int stage, boolean assayed, boolean seen) {}
 
     /** Harvests a mature plant: product rolls by gain, then back to the after-harvest stage. */
     public boolean harvest(Consumer<ItemStack> drops) {
@@ -411,23 +412,51 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         return isCross() || seedling && plant.hasPlant() ? 2 : 1;
     }
 
-    /** Whether the plant is a seedling still on its grafting frame (see {@link #takeSeedling}). */
+    /** Whether the plant sprouted on a grafting frame, hasn't been harvested and can be taken off it (see {@link #takeSeedling}). */
     public boolean isSeedling() {
-        return seedling && plant.hasPlant() && !plant.isMature() && !isCross();
+        return seedling && plant.hasPlant() && !isCross() && level != null && !TrellisBlock.hasSegmentAbove(level, worldPosition)
+                && (!CultivarServerConfig.SPEC.isLoaded() || CultivarServerConfig.TAKE_SEEDLINGS.get());
     }
 
     /**
-     * Takes a seedling's seed and sets the grafting frame up again for the next try. Empty if there is none, it is ripe,
-     * or trellises were stacked on it (it is meant to grow here). Server side.
+     * Takes a seedling's seed and sets the grafting frame up again for the next try; a ripe one is harvested into
+     * {@code drops} first. Empty if there is none, or trellises were stacked on it (it is meant to grow here). Server side.
      */
-    public Optional<ItemStack> takeSeedling() {
-        if (!isSeedling() || level == null || !CultivarServerConfig.TAKE_SEEDLINGS.get() || TrellisBlock.hasSegmentAbove(level, worldPosition)) {
+    public Optional<ItemStack> takeSeedling(Consumer<ItemStack> drops) {
+        if (!isSeedling()) {
             return Optional.empty();
         }
         ItemStack seed = plant.seedStack();
+        if (plant.isMature()) {
+            plant.harvest(drops);
+        }
         uproot();
         level.setBlock(worldPosition, getBlockState().setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
         return Optional.of(seed);
+    }
+
+    /** Whether {@code seed} would replace this plant for the better: same species, all stats known, a higher total. */
+    public boolean improvesOn(ItemStack seed) {
+        Genome better = seed.get(CoreModule.GENOME.get());
+        return better != null && plant.hasPlant() && seed.getItem() instanceof CultivarSeedItem && CultivarSeedItem.statsVisible(seed)
+                && statsKnown() && better.species().equals(genome().species()) && total(better) > total(genome());
+    }
+
+    private static int total(Genome genome) {
+        return CoreModule.STATS.getEntries().stream()
+                .mapToInt(s -> com.kragnoth.cultivar.content.core.genetics.Genetics.expressed(genome, s.getKey())).sum();
+    }
+
+    /** Replaces the plant with {@code seed}'s; the old one goes to {@code drops} as a seed (a ripe one is harvested first). */
+    public void swapFor(ItemStack seed, Consumer<ItemStack> drops) {
+        if (plant.isMature()) {
+            harvest(drops);
+        }
+        drops.accept(plant.seedStack());
+        plant.uproot();
+        seedling = false;
+        plant(seed.get(CoreModule.GENOME.get()), seed);
+        clampToSpace();
     }
 
     public void rollProducts(Consumer<ItemStack> drops, RandomSource random) {
@@ -490,9 +519,27 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         }
     }
 
-    /** Still growing, and able to finish where it stands: a frame beside it has a second parent coming. */
+    /** Trellises a growing tall plant still needs before it can ripen. */
+    int trellisesNeeded() {
+        return plant.hasPlant() && !plant.isMature() ? segmentsMissing() : 0;
+    }
+
+    /**
+     * Whether a frame with these ripe neighbours should wait: they are all one species, and a different one beside them is
+     * on its way (or a lone parent's partner is, of any species). A tall plant short of trellis counts; the readout says so.
+     */
+    static boolean waitsForAnother(List<Genome> ripe, List<CropBlockEntity> growing) {
+        if (ripe.isEmpty() || CultivarServerConfig.SPEC.isLoaded() && !CultivarServerConfig.FRAME_WAITS.get()) {
+            return false;
+        }
+        var first = ripe.getFirst().species();
+        return ripe.stream().allMatch(g -> g.species().equals(first)) && growing.stream()
+                .anyMatch(n -> n.willRipen() && (ripe.size() == 1 || !n.genome().species().equals(first)));
+    }
+
+    /** Still growing, and able to finish where it stands once it has the trellises: a frame beside it has a parent coming. */
     boolean willRipen() {
-        return plant.hasPlant() && !plant.isMature() && plant.hasRoomToGrow()
+        return plant.hasPlant() && !plant.isMature()
                 && plant.response(onIdealHost()) == com.kragnoth.cultivar.api.condition.GrowthResponse.FERTILE;
     }
 
@@ -500,19 +547,21 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     public void tickBreeding(ServerLevel level, RandomSource random, InfluenceEffects fx) {
         List<Genome> parents = new ArrayList<>(4);
         List<Genome> known = new ArrayList<>(4);
-        boolean growing = false;
+        List<CropBlockEntity> growing = new ArrayList<>(4);
+        boolean allKnown = true;
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             BlockPos np = worldPosition.relative(dir);
             if (level.isLoaded(np) && level.getBlockEntity(np) instanceof CropBlockEntity n && n.isMature()) {
                 parents.add(n.genome());
+                allKnown &= n.statsKnown();
                 if (n.isAssayed()) {
                     known.add(n.genome());
                 }
-            } else if (level.isLoaded(np) && level.getBlockEntity(np) instanceof CropBlockEntity n && n.willRipen()) {
-                growing = true;
+            } else if (level.isLoaded(np) && level.getBlockEntity(np) instanceof CropBlockEntity n) {
+                growing.add(n);
             }
         }
-        if (parents.isEmpty() || parents.size() == 1 && growing && CultivarServerConfig.FRAME_WAITS.get()) {
+        if (parents.isEmpty() || waitsForAnother(parents, growing)) {
             return;
         }
         List<Mutation> mutations = level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION).stream().toList();
@@ -520,16 +569,17 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
         var settings = new BreedingEngine.Settings(CultivarServerConfig.STAT_EXPRESSION.get(), fx,
                 CultivarServerConfig.CLONE_MUTATIONS.get(),
                 level.getBlockState(worldPosition.below()).getBlock() instanceof com.kragnoth.cultivar.api.soil.SoilHost host
-                        ? host.maxBredStat(level, worldPosition.below()) : Integer.MAX_VALUE);
+                        ? host.maxBredStat(level, worldPosition.below()) : Integer.MAX_VALUE, CultivarServerConfig.MAX_STAT_DROP.get());
+        boolean family = allKnown;
         boolean ideal = onIdealHost();
         BreedingEngine.breed(parents, mutations, m -> ideal || GrowthCondition.testAll(m.conditions(), ctx, 1).canGrow(), settings, random)
                 .ifPresent(child -> {
                     level.setBlock(worldPosition, getBlockState().setValue(TrellisBlock.CROSS, false), Block.UPDATE_ALL);
                     boolean novel = parents.stream().noneMatch(p -> p.species().equals(child.species()));
                     seedling = true;
-                    // An exact clone of a known parent is known too, and so is a child in a family whose parents all are.
-                    plant.set(child, 0, known.contains(child)
-                            || !novel && known.size() == parents.size() && CultivarServerConfig.KNOWN_FAMILY.get());
+                    plant.set(child, 0, known.contains(child)); // an exact clone of an assayed parent is known too
+                    // Known parents show what they gave, but not what it hides: that takes an Assayer.
+                    plant.setSeen(family && !novel && CultivarServerConfig.KNOWN_FAMILY.get());
                     if (novel) { // a new species: chime and sparkle so a player notices the find
                         level.playSound(null, worldPosition, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
                                 net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1.3f);

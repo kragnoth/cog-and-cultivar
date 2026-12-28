@@ -142,7 +142,10 @@ item's effect and counts soils it can bring into range on each plant's Growing p
   bred on grafting frames are kept and copied. 10 removes the limit.
 - **Grafting frames:** `frameWaitsForParents` (a frame with one ripe parent waits for a second that is still growing),
   `takeSeedlings` (right-click a seedling for its seed; the frame stays) and `knownParentsKnownChild` (offspring of assayed
-  parents show their stats, new species excepted) are all on by default.
+  parents show their stats, new species excepted) are all on by default. So is `swapBetterSeeds`: right-click a crop on a
+  trellis with a better seed of its species to replace it.
+- **Stat drops:** `maxStatDrop` (1) is how far below the weaker parent a child's stat can fall. 10 lets hidden low values
+  surface in full. `assayShowsHidden` (on) lets assayed seeds show those hidden values.
 - **Breed-mode speed:** `planter_bed.breedSpeedCurve` (0.5) sets how much RPM above 32 speeds up Planter Beds in Breed
   mode. 1 gives the full speed; the other modes always get it.
 - **Advancements and quests** can use the `cultivar:learned_plant` trigger: optional `plant` (that species was

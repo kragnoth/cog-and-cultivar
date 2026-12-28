@@ -168,7 +168,8 @@ public class VaultMenu extends AbstractContainerMenu {
                 return;
             }
             case TAKE_GENOME -> {
-                Optional<VaultStorage.Key> key = action.genome().map(g -> new VaultStorage.Key(g, true));
+                Optional<VaultStorage.Key> key = action.genome().map(g -> new VaultStorage.Key(g, true))
+                        .map(k -> v.storage.count(k) > 0 ? k : new VaultStorage.Key(k.genome(), false, true));
                 if (key.isPresent() && key.get().genome().species().is(species)) {
                     out = v.storage.extract(key.get(), action.one() ? 1 : 64, false);
                 }

@@ -52,6 +52,22 @@ public final class Genetics {
         return clamp(stat, expression.apply(genome.get(stat)));
     }
 
+    /**
+     * "Gain: 8", or "Gain: 8 (hidden 5)" when the genome has been {@code assayed}: the value that isn't showing, which
+     * children can still inherit.
+     */
+    public static net.minecraft.network.chat.MutableComponent describe(Genome genome, ResourceKey<Stat> stat, boolean assayed) {
+        AllelePair pair = genome.get(stat);
+        int shown = expressed(genome, stat);
+        var line = net.minecraft.network.chat.Component.translatable("stat.cultivar." + stat.identifier().getPath()).append(": " + shown);
+        int hidden = shown == pair.dominant() ? pair.recessive() : pair.dominant();
+        if (assayed && hidden != shown && (!CultivarServerConfig.SPEC.isLoaded() || CultivarServerConfig.SHOW_HIDDEN.get())) {
+            line.append(" ").append(net.minecraft.network.chat.Component.translatable("cultivar.info.hidden", hidden)
+                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        }
+        return line;
+    }
+
     public static int max(ResourceKey<Stat> stat) {
         Stat def = CultivarRegistries.STAT.getValue(stat);
         return def == null ? 10 : def.defaultMax();

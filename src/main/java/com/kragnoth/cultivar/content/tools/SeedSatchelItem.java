@@ -56,18 +56,29 @@ import java.util.Optional;
 public class SeedSatchelItem extends Item {
     public static final int CAPACITY = 64;
 
-    /** One stored genome; {@code assayed} keeps the seed's assay status so it comes back out the same. */
-    public record Entry(Genome genome, int count, boolean assayed) {
+    /** One stored genome; {@code assayed} and {@code seen} keep what is known of it, so it comes back out the same. */
+    public record Entry(Genome genome, int count, boolean assayed, boolean seen) {
+        public Entry(Genome genome, int count, boolean assayed) {
+            this(genome, count, assayed, false);
+        }
+
+        /** Its visible stats are known. */
+        public boolean known() {
+            return assayed || seen;
+        }
+
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Genome.CODEC.fieldOf("genome").forGetter(Entry::genome),
                 Codec.intRange(1, CAPACITY).fieldOf("count").forGetter(Entry::count),
-                Codec.BOOL.optionalFieldOf("assayed", false).forGetter(Entry::assayed)
+                Codec.BOOL.optionalFieldOf("assayed", false).forGetter(Entry::assayed),
+                Codec.BOOL.optionalFieldOf("seen", false).forGetter(Entry::seen)
         ).apply(i, Entry::new));
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.composite(
-                Genome.STREAM_CODEC, Entry::genome, ByteBufCodecs.VAR_INT, Entry::count, ByteBufCodecs.BOOL, Entry::assayed, Entry::new);
+                Genome.STREAM_CODEC, Entry::genome, ByteBufCodecs.VAR_INT, Entry::count, ByteBufCodecs.BOOL, Entry::assayed,
+                ByteBufCodecs.BOOL, Entry::seen, Entry::new);
 
         public ItemStack toStack() {
-            return CultivarSeedItem.of(genome, assayed);
+            return CultivarSeedItem.of(genome, assayed, seen);
         }
     }
 
@@ -157,7 +168,7 @@ public class SeedSatchelItem extends Item {
         if (count == 0) {
             return false;
         }
-        ItemStack rest = bag.apply(CultivarSeedItem.of(genome, crop.isAssayed()).copyWithCount(count));
+        ItemStack rest = bag.apply(CultivarSeedItem.of(genome, crop.isAssayed(), crop.isSeen()).copyWithCount(count));
         if (!rest.isEmpty()) {
             drops.accept(rest);
         }
@@ -168,12 +179,12 @@ public class SeedSatchelItem extends Item {
      * The seeds a hand harvest gives ({@code handHarvestSeeds}): into a Seed Satchel in either hand as far as they fit,
      * the rest into {@code drops}. Call with the genome the plant had when it was picked.
      */
-    public static void handSeeds(Player player, Genome genome, boolean assayed, java.util.function.Consumer<ItemStack> drops) {
+    public static void handSeeds(Player player, Genome genome, boolean assayed, boolean seen, java.util.function.Consumer<ItemStack> drops) {
         int count = CultivarServerConfig.HAND_HARVEST_SEEDS.get() ? rollSeeds(genome, true, player.getRandom()) : 0;
         if (count == 0) {
             return;
         }
-        bag(player, CultivarSeedItem.of(genome, assayed).copyWithCount(count), drops);
+        bag(player, CultivarSeedItem.of(genome, assayed, seen).copyWithCount(count), drops);
     }
 
     /** Puts seeds into a Seed Satchel in either hand as far as they fit, the rest into {@code drops}. */
@@ -197,8 +208,15 @@ public class SeedSatchelItem extends Item {
             return true;
         }
         BlockPos at = crop.getBlockPos();
-        Optional<ItemStack> seed = crop.takeSeedling();
+        List<ItemStack> picked = new ArrayList<>();
+        Genome genome = crop.genome();
+        boolean ripe = crop.isMature(), assayed = crop.isAssayed(), seen = crop.plant().isSeen();
+        Optional<ItemStack> seed = crop.takeSeedling(picked::add);
         seed.ifPresent(s -> {
+            if (ripe) { // left to ripen: it is harvested too
+                handSeeds(player, genome, assayed, seen, picked::add);
+                com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(player, at, genome, picked).forEach(drop -> Block.popResource(level, at, drop));
+            }
             if (player instanceof net.neoforged.neoforge.common.util.FakePlayer) { // Deployers drop it for funnels
                 Block.popResource(level, at, s);
             } else {
@@ -215,7 +233,7 @@ public class SeedSatchelItem extends Item {
         if (genome == null || !(seeds.getItem() instanceof CultivarSeedItem)) {
             return 0; // seeds only: cuttings must not turn into reliable seeds
         }
-        boolean assayed = seeds.has(CoreModule.ASSAYED.get());
+        boolean assayed = seeds.has(CoreModule.ASSAYED.get()), seen = !assayed && seeds.has(CoreModule.SEEN.get());
         Contents c = contents(satchel);
         if (c.species().isPresent() && !c.species().get().species().is(genome.species())) {
             return 0;
@@ -228,22 +246,22 @@ public class SeedSatchelItem extends Item {
         boolean merged = false;
         for (int i = 0; i < list.size(); i++) {
             Entry e = list.get(i);
-            if (e.genome().equals(genome) && e.assayed() == assayed) {
-                list.set(i, new Entry(genome, e.count() + moved, assayed));
+            if (e.genome().equals(genome) && e.assayed() == assayed && e.seen() == seen) {
+                list.set(i, new Entry(genome, e.count() + moved, assayed, seen));
                 merged = true;
                 break;
             }
         }
         if (!merged) {
-            list.add(new Entry(genome, moved, assayed));
+            list.add(new Entry(genome, moved, assayed, seen));
         }
         satchel.set(ToolsModule.SATCHEL_CONTENTS.get(), new Contents(list));
         return moved;
     }
 
-    /** Dial value of an entry; unassayed seeds rank below every assayed one (their stats are unknown). */
+    /** Dial value of an entry; seeds with unknown stats rank below the rest (their stats are unknown). */
     private static int rank(Entry e, Dial dial, Genetics.Expression expr) {
-        return e.assayed() ? Genetics.expressed(e.genome(), dial.stat(), expr) : Integer.MIN_VALUE;
+        return e.known() ? Genetics.expressed(e.genome(), dial.stat(), expr) : Integer.MIN_VALUE;
     }
 
     /** Removes one seed, chosen by the dial (best assayed seed for its stat) or oldest first without one. */
@@ -276,7 +294,7 @@ public class SeedSatchelItem extends Item {
             return Optional.empty();
         }
         Genetics.Expression expr = Genetics.current();
-        List<Entry> assayed = c.entries().stream().filter(Entry::assayed).toList();
+        List<Entry> assayed = c.entries().stream().filter(Entry::known).toList();
         int best = assayed.stream().mapToInt(e -> rank(e, dial, expr)).max().orElse(Integer.MIN_VALUE);
         Optional<Entry> worst = assayed.stream()
                 .filter(e -> rank(e, dial, expr) < best - KEEP_WITHIN)
@@ -284,11 +302,38 @@ public class SeedSatchelItem extends Item {
         return worst.map(w -> removeOne(satchel, c, c.entries().indexOf(w)).toStack());
     }
 
+    /**
+     * The entries worth keeping: a seed goes if another is at least as good in every visible stat and better in one, or shows
+     * the same and hides better ones (both assayed). Seeds with unknown stats stay.
+     */
+    public static List<Entry> keepBest(List<Entry> all) {
+        return new ArrayList<>(all.stream().filter(e -> !e.known() || all.stream().noneMatch(o -> o.known() && beats(o, e))).toList());
+    }
+
+    private static boolean beats(Entry o, Entry e) {
+        int shown = compare(o, e, g -> k -> Genetics.expressed(g, k, Genetics.current()));
+        return shown > 0 || shown == 0 && o.assayed() && e.assayed()
+                && compare(o, e, g -> k -> g.get(k).dominant() + g.get(k).recessive()) > 0;
+    }
+
+    /** 1: {@code o} is never worse and somewhere better; 0: the same throughout; -1: worse somewhere. */
+    private static int compare(Entry o, Entry e, java.util.function.Function<Genome, java.util.function.ToIntFunction<ResourceKey<Stat>>> value) {
+        boolean better = false;
+        for (var stat : CoreModule.STATS.getEntries()) {
+            int a = value.apply(o.genome()).applyAsInt(stat.getKey()), b = value.apply(e.genome()).applyAsInt(stat.getKey());
+            if (a < b) {
+                return -1;
+            }
+            better |= a > b;
+        }
+        return better ? 1 : 0;
+    }
+
     private static Entry removeOne(ItemStack satchel, Contents c, int index) {
         List<Entry> list = new ArrayList<>(c.entries());
         Entry e = list.get(index);
         if (e.count() > 1) {
-            list.set(index, new Entry(e.genome(), e.count() - 1, e.assayed()));
+            list.set(index, new Entry(e.genome(), e.count() - 1, e.assayed(), e.seen()));
         } else {
             list.remove(index);
         }
@@ -395,6 +440,9 @@ public class SeedSatchelItem extends Item {
         if (!(CropBlockEntity.resolve(level, ctx.getClickedPos()).orElse(null) instanceof CropBlockEntity crop)) {
             return InteractionResult.PASS;
         }
+        if (crop.isSeedling() && ctx.getPlayer() != null) {
+            return takeSeedling(level, crop, ctx.getPlayer()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        }
         // On a mature plant: harvest it and gather seed. Players bag the seed; Deployers drop it for funnels.
         if (crop.isMature()) {
             if (!level.isClientSide()) {
@@ -408,9 +456,6 @@ public class SeedSatchelItem extends Item {
                 level.playSound(null, at, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.SUCCESS;
-        }
-        if (crop.isSeedling() && ctx.getPlayer() != null) {
-            return takeSeedling(level, crop, ctx.getPlayer()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
         }
         if (crop.hasPlant() || level.getBlockState(ctx.getClickedPos()).getValue(TrellisBlock.CROSS)) {
             return InteractionResult.PASS;
@@ -437,7 +482,7 @@ public class SeedSatchelItem extends Item {
         if (!deployer && CultivarServerConfig.HAND_HARVEST_SEEDS.get()) {
             Genome genome = plant.genome();
             if (plant.harvest(drops::add)) {
-                handSeeds(player, genome, plant.isAssayed(), drops::add);
+                handSeeds(player, genome, plant.isAssayed(), plant.isSeen(), drops::add);
             }
             return;
         }
@@ -562,7 +607,8 @@ public class SeedSatchelItem extends Item {
                 notify(player, SoundEvents.UI_BUTTON_CLICK.value(), 0.4f, 1.4f);
                 return;
             }
-            case VOID_UNASSAYED -> list.removeIf(e -> !e.assayed());
+            case VOID_UNASSAYED -> list.removeIf(e -> !e.known());
+            case KEEP_BEST -> list = keepBest(list);
             case TAKE, VOID -> {
                 if (p.index() < 0 || p.index() >= list.size()) {
                     return;

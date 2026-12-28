@@ -111,8 +111,7 @@ public final class CropInfo {
             yieldLines(plant, out);
             if (plant.statsKnown()) {
                 CoreModule.STATS.getEntries().forEach(stat -> out.add(Component.literal("  ")
-                        .append(Component.translatable("stat.cultivar." + stat.getId().getPath()))
-                        .append(": " + Genetics.expressed(genome, stat.getKey()))
+                        .append(Genetics.describe(genome, stat.getKey(), plant.isAssayed()))
                         .withStyle(ChatFormatting.GRAY)));
             } else {
                 out.add(Component.translatable("cultivar.info.unassayed").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
@@ -279,13 +278,21 @@ public final class CropInfo {
         }
         List<Holder<com.kragnoth.cultivar.api.plant.Plant>> ripe = new ArrayList<>();
         int growing = 0;
+        List<CropBlockEntity> coming = new ArrayList<>();
+        List<Genome> ripeGenomes = new ArrayList<>();
         boolean onSoil = false;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             if (level.getBlockEntity(frame.getBlockPos().relative(d)) instanceof CropBlockEntity n && n.hasPlant()) {
                 if (n.isMature()) {
                     ripe.add(n.genome().species());
+                    ripeGenomes.add(n.genome());
                 } else {
                     growing++;
+                    coming.add(n);
+                    if (n.trellisesNeeded() > 0) {
+                        out.add(Component.translatable("cultivar.cross.needs_height", CultivarSeedItem.plantName(n.genome()), n.trellisesNeeded())
+                                .withStyle(ChatFormatting.YELLOW));
+                    }
                 }
             } else if (level.getBlockEntity(frame.getBlockPos().relative(d)) instanceof com.kragnoth.cultivar.content.field.FieldCropBlockEntity) {
                 onSoil = true;
@@ -299,7 +306,7 @@ public final class CropInfo {
                     .withStyle(ChatFormatting.YELLOW));
             return out;
         }
-        if (ripe.size() == 1 && growing > 0) {
+        if (CropBlockEntity.waitsForAnother(ripeGenomes, coming)) {
             out.add(Component.translatable("cultivar.cross.waiting_growing", growing).withStyle(ChatFormatting.YELLOW));
             return out;
         }

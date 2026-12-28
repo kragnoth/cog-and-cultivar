@@ -49,7 +49,7 @@ public final class FieldPlanting {
         if (genome == null) {
             return Result.PASS;
         }
-        Result result = plant(level, soilPos, genome, 0, stack.has(CoreModule.ASSAYED.get()), player);
+        Result result = plant(level, soilPos, genome, 0, stack.has(CoreModule.ASSAYED.get()), stack.has(CoreModule.SEEN.get()), player);
         if (result == Result.PLANTED && !level.isClientSide()) {
             stack.consume(1, player);
         }
@@ -61,7 +61,7 @@ public final class FieldPlanting {
      * through here). PASS if this isn't a free spot on field soil, REFUSED (with a message) if the soil doesn't suit
      * the plant. Consumes nothing: callers spend their own item on PLANTED.
      */
-    public static Result plant(Level level, BlockPos soilPos, Genome genome, int stage, boolean assayed, @Nullable Player player) {
+    public static Result plant(Level level, BlockPos soilPos, Genome genome, int stage, boolean assayed, boolean seen, @Nullable Player player) {
         Result check = check(level, soilPos, genome, player);
         if (check != Result.PLANTED) {
             return check;
@@ -71,6 +71,7 @@ public final class FieldPlanting {
             level.setBlock(target, FieldCropModule.FIELD_CROP.get().defaultBlockState(), Block.UPDATE_ALL);
             if (level.getBlockEntity(target) instanceof FieldCropBlockEntity crop) {
                 crop.plant().set(genome, com.kragnoth.cultivar.api.event.CropEvent.Planted.post(player, target, genome, stage), assayed);
+                crop.plant().setSeen(seen);
                 crop.plant().clampToSpace();
                 CropInfo.warnAfterPlanting(crop.plant(), player);
             }

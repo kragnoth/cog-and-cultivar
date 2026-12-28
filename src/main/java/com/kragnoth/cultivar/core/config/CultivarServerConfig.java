@@ -61,6 +61,9 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.BooleanValue FRAME_WAITS;
     public static final ModConfigSpec.BooleanValue TAKE_SEEDLINGS;
     public static final ModConfigSpec.BooleanValue KNOWN_FAMILY;
+    public static final ModConfigSpec.BooleanValue SWAP_BETTER;
+    public static final ModConfigSpec.BooleanValue SHOW_HIDDEN;
+    public static final ModConfigSpec.IntValue MAX_STAT_DROP;
     public static final ModConfigSpec.DoubleValue SEED_CHANCE;
     public static final ModConfigSpec.IntValue HAND_SEED_ROLLS;
     public static final ModConfigSpec.IntValue MACHINE_SEED_ROLLS;
@@ -104,7 +107,14 @@ public final class CultivarServerConfig {
                 .define("frameWaitsForParents", true);
         TAKE_SEEDLINGS = b.comment("Right-click a seedling that sprouted on a grafting frame to take its seed and leave the frame set up.")
                 .define("takeSeedlings", true);
-        KNOWN_FAMILY = b.comment("A seedling of assayed parents shows its stats at once, unless it is a new species.")
+        SWAP_BETTER = b.comment("Right-click a crop on a trellis with a better seed of the same species to replace it in one step.")
+                .define("swapBetterSeeds", true);
+        SHOW_HIDDEN = b.comment("Assayed seeds and plants also show the hidden second value of each stat.")
+                .define("assayShowsHidden", true);
+        MAX_STAT_DROP = b.comment("How far below the weaker parent's value a stat can fall in a child. 10 = no limit, so hidden low values can surface in full.")
+                .defineInRange("maxStatDrop", 1, 0, 10);
+        KNOWN_FAMILY = b.comment("A seedling whose parents' stats are all known shows its stats at once, unless it is a new species.",
+                        "Only an Assayer reads its hidden values.")
                 .define("knownParentsKnownChild", true);
         SEED_CHANCE = b.comment("Chance that each seed roll gives a seed at Strength 3 (default: vanilla wheat's). It rises evenly to 100% at Strength 10.")
                 .defineInRange("seedChance", 0.5714, 0.0, 1.0);

@@ -267,6 +267,15 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
             }
             return InteractionResult.SUCCESS;
         }
+        // A better seed of the same species takes the plant's place.
+        if (crop.improvesOn(stack) && !crop.isSeedling() && com.kragnoth.cultivar.core.config.CultivarServerConfig.SWAP_BETTER.get()) {
+            if (!level.isClientSide()) {
+                crop.swapFor(stack.copyWithCount(1), drop -> popResource(level, pos, drop));
+                stack.consume(1, player);
+                level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1f, 1f);
+            }
+            return InteractionResult.SUCCESS;
+        }
         // Planting.
         Optional<Genome> genome = genomeFor(stack, level);
         if (genome.isPresent() && !state.getValue(CROSS) && !crop.hasPlant()) {
@@ -318,7 +327,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 Genome genome = crop.genome();
                 java.util.List<ItemStack> drops = new java.util.ArrayList<>();
                 crop.harvest(drops::add);
-                com.kragnoth.cultivar.content.tools.SeedSatchelItem.handSeeds(player, genome, crop.isAssayed(), drops::add);
+                com.kragnoth.cultivar.content.tools.SeedSatchelItem.handSeeds(player, genome, crop.isAssayed(), crop.plant().isSeen(), drops::add);
                 com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(player, pos, genome, drops).forEach(drop -> popResource(level, pos, drop));
                 level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
