@@ -35,11 +35,11 @@ public final class ReadoutTests {
     }
 
     /** Every translation key used anywhere in the lines, so tests don't depend on English text. */
-    private static boolean hasKey(List<Component> lines, String key) {
+    static boolean hasKey(List<Component> lines, String key) {
         return lines.stream().anyMatch(l -> hasKey(l, key));
     }
 
-    private static boolean hasKey(Component c, String key) {
+    static boolean hasKey(Component c, String key) {
         if (c.getContents() instanceof TranslatableContents t) {
             if (t.getKey().equals(key)) {
                 return true;

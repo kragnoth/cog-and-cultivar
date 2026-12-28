@@ -24,6 +24,7 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.IntValue WORK_BUDGET_PER_TICK;
     public static final ModConfigSpec.IntValue BED_CYCLE;
     public static final ModConfigSpec.DoubleValue BED_BREED_SPEED_CURVE;
+    public static final ModConfigSpec.IntValue BED_BREED_MAX_STAT;
     public static final ModConfigSpec.IntValue BED_TICKS_PER_MB;
     public static final ModConfigSpec.IntValue BED_GROWTH_ODDS;
     public static final ModConfigSpec.IntValue BED_FERTILIZER_ODDS;
@@ -57,6 +58,9 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.BooleanValue REVEAL_ALL_MUTATIONS;
     public static final ModConfigSpec.BooleanValue SHOW_REACHABLE_CROSSES;
     public static final ModConfigSpec.BooleanValue HAND_HARVEST_SEEDS;
+    public static final ModConfigSpec.BooleanValue FRAME_WAITS;
+    public static final ModConfigSpec.BooleanValue TAKE_SEEDLINGS;
+    public static final ModConfigSpec.BooleanValue KNOWN_FAMILY;
     public static final ModConfigSpec.DoubleValue SEED_CHANCE;
     public static final ModConfigSpec.IntValue HAND_SEED_ROLLS;
     public static final ModConfigSpec.IntValue MACHINE_SEED_ROLLS;
@@ -96,6 +100,12 @@ public final class CultivarServerConfig {
         HAND_HARVEST_SEEDS = b.comment("Harvesting by hand (or with a Seed Satchel) also gives seeds of that plant. A Seed Satchel in either hand takes them.",
                         "Off: hands give no spare seeds, and a satchel rolls like a machine.")
                 .define("handHarvestSeeds", true);
+        FRAME_WAITS = b.comment("A grafting frame with one ripe parent waits while another crop beside it is still growing, instead of copying the ripe one.")
+                .define("frameWaitsForParents", true);
+        TAKE_SEEDLINGS = b.comment("Right-click a seedling that sprouted on a grafting frame to take its seed and leave the frame set up.")
+                .define("takeSeedlings", true);
+        KNOWN_FAMILY = b.comment("A seedling of assayed parents shows its stats at once, unless it is a new species.")
+                .define("knownParentsKnownChild", true);
         SEED_CHANCE = b.comment("Chance that each seed roll gives a seed at Strength 3 (default: vanilla wheat's). It rises evenly to 100% at Strength 10.")
                 .defineInRange("seedChance", 0.5714, 0.0, 1.0);
         HAND_SEED_ROLLS = b.comment("Seed rolls per harvest by hand. Vanilla wheat makes 3.")
@@ -194,6 +204,9 @@ public final class CultivarServerConfig {
         BED_BREED_SPEED_CURVE = b.comment("How much speed above 32 RPM helps a plot in Breed mode: work speed = (RPM / 32) ^ this.",
                         "1 = in full, as in the other modes; 0.5 = 256 RPM breeds about 2.8 times as fast as 32 RPM; 0 = not at all.")
                 .defineInRange("breedSpeedCurve", 0.5, 0.0, 1.0);
+        BED_BREED_MAX_STAT = b.comment("The highest a stat (1 to 10) can climb by breeding on Planter Beds. Higher stats bred on grafting frames",
+                        "over ordinary soil are kept and copied. 10 = no limit.")
+                .defineInRange("breedMaxStat", 8, 1, 10);
         BED_TICKS_PER_MB = b.comment("Ticks a bed runs per mB of water (4000 mB tank). Water gives extra growth and +1 humidity.")
                 .defineInRange("ticksPerMillibucket", 8, 1, 1200);
         BED_GROWTH_ODDS = b.comment("With water, each cycle gives the crop an extra growth tick with chance 1 in N (default ~4x vanilla).")

@@ -31,8 +31,13 @@ public final class BreedingEngine {
     /**
      * @param influence      combined crop influence at the grafting frame (bees etc.), already capped
      * @param cloneMutations whether a single-parent clone may still drift stats
+     * @param maxDrift       the highest value drift can climb to (Planter Beds stop short of the top)
      */
-    public record Settings(Genetics.Expression expression, InfluenceEffects influence, boolean cloneMutations) {}
+    public record Settings(Genetics.Expression expression, InfluenceEffects influence, boolean cloneMutations, int maxDrift) {
+        public Settings(Genetics.Expression expression, InfluenceEffects influence, boolean cloneMutations) {
+            this(expression, influence, cloneMutations, Integer.MAX_VALUE);
+        }
+    }
 
     /**
      * Attempts one breeding tick.
@@ -94,8 +99,8 @@ public final class BreedingEngine {
         Holder<Plant> species = pickSpecies(a.species(), b.species(), mutations, conditionsMet, settings, random);
         Map<ResourceKey<Stat>, AllelePair> stats = new HashMap<>();
         CultivarRegistries.STAT.registryKeySet().forEach(stat -> {
-            int fromA = drift(stat, pickAllele(a.get(stat), random), mutativity(a, settings), random);
-            int fromB = drift(stat, pickAllele(b.get(stat), random), mutativity(b, settings), random);
+            int fromA = drift(stat, pickAllele(a.get(stat), random), mutativity(a, settings), settings.maxDrift(), random);
+            int fromB = drift(stat, pickAllele(b.get(stat), random), mutativity(b, settings), settings.maxDrift(), random);
             stats.put(stat, AllelePair.of(fromA, fromB));
         });
         return new Genome(species, stats);
@@ -133,6 +138,12 @@ public final class BreedingEngine {
     static int mutativity(Genome parent, Settings settings) {
         return Genetics.expressed(parent, CoreModule.VIGOUR.getKey(), settings.expression())
                 + settings.influence().mutativityBonus();
+    }
+
+    /** {@link #drift(ResourceKey, int, int, RandomSource)}, but never climbing past {@code cap}. */
+    private static int drift(ResourceKey<Stat> stat, int allele, int mutativity, int cap, RandomSource random) {
+        int next = drift(stat, allele, mutativity, random);
+        return next > allele && next > cap ? allele : next;
     }
 
     /**

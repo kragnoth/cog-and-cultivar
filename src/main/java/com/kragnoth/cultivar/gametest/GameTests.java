@@ -30,6 +30,7 @@ public final class GameTests {
             CropTests.class,
             EngineTests.class,
             FieldCropTests.class,
+            FrameTests.class,
             HarvestAllCropsTests.class,
             InfluenceTests.class,
             KnowledgeTests.class,

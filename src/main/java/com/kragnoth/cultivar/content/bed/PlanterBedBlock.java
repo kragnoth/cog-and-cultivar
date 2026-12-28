@@ -74,6 +74,12 @@ public class PlanterBedBlock extends com.simibubi.create.content.kinetics.base.K
                 .anyMatch(s -> s.blocks().contains(state.typeHolder()));
     }
 
+    /** Beds breed well, but the last steps to a perfect plant are made by hand ({@code planter_bed.breedMaxStat}). */
+    @Override
+    public int maxBredStat(net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        return com.kragnoth.cultivar.core.config.CultivarServerConfig.BED_BREED_MAX_STAT.get();
+    }
+
     /** A tended bed: weeds scaled by {@code planter_bed.weedMultiplier} (default 0, none). */
     @Override
     public double weedMultiplier(net.minecraft.world.level.BlockGetter level, BlockPos pos) {

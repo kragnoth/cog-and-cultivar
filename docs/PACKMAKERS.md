@@ -138,6 +138,11 @@ item's effect and counts soils it can bring into range on each plant's Growing p
 - **Seeds from harvests:** with `genetics.handHarvestSeeds` on (the default), a harvest by hand rolls for seeds
   `handSeedRolls` times (3, like vanilla wheat). Each roll succeeds with `seedChance` at Strength 3 (0.5714, vanilla's)
   and rises to certain at Strength 10. Deployers with a Seed Satchel and Planter Beds roll `machineSeedRolls` times (1).
+- **Planter Bed stat limit:** `planter_bed.breedMaxStat` (8) is as high as breeding on beds can raise a stat. Higher stats
+  bred on grafting frames are kept and copied. 10 removes the limit.
+- **Grafting frames:** `frameWaitsForParents` (a frame with one ripe parent waits for a second that is still growing),
+  `takeSeedlings` (right-click a seedling for its seed; the frame stays) and `knownParentsKnownChild` (offspring of assayed
+  parents show their stats, new species excepted) are all on by default.
 - **Breed-mode speed:** `planter_bed.breedSpeedCurve` (0.5) sets how much RPM above 32 speeds up Planter Beds in Breed
   mode. 1 gives the full speed; the other modes always get it.
 - **Advancements and quests** can use the `cultivar:learned_plant` trigger: optional `plant` (that species was

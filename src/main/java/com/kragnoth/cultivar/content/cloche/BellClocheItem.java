@@ -36,9 +36,9 @@ public class BellClocheItem extends Item {
     public InteractionResult useOn(UseOnContext ctx) {
         Level level = ctx.getLevel();
         BlockState state = level.getBlockState(ctx.getClickedPos());
-        if (!(state.getBlock() instanceof TrellisBlock) || state.getValue(TrellisBlock.CLOCHE) || state.getValue(TrellisBlock.CROSS)
+        if (!(state.getBlock() instanceof TrellisBlock) || state.getValue(TrellisBlock.CLOCHE)
                 || TrellisBlock.isSegment(level, ctx.getClickedPos()) || TrellisBlock.hasSegmentAbove(level, ctx.getClickedPos())) {
-            return InteractionResult.PASS; // cloches fit single trellises only
+            return InteractionResult.PASS; // cloches fit single trellises and grafting frames, not stacks
         }
         if (!level.isClientSide()) {
             level.setBlock(ctx.getClickedPos(), fit(state), Block.UPDATE_ALL);

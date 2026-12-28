@@ -20,6 +20,7 @@ import com.kragnoth.cultivar.content.soil.Amendment;
 import com.kragnoth.cultivar.content.cloche.ClocheType;
 import com.kragnoth.cultivar.content.core.condition.CropLight;
 import com.kragnoth.cultivar.content.soil.SoilAmendments;
+import com.kragnoth.cultivar.core.config.CultivarServerConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -66,8 +67,12 @@ public final class CropInfo {
             }
             return out;
         }
-        return lines(new Subject(crop.plant(), crop.getLevel(), crop.getBlockPos(), crop.getBlockState(), crop.segmentsMissing(),
+        List<Component> out = lines(new Subject(crop.plant(), crop.getLevel(), crop.getBlockPos(), crop.getBlockState(), crop.segmentsMissing(),
                 crop.activeInfluences(), crop.weed(), crop.weedStage()), detail);
+        if (crop.isSeedling() && CultivarServerConfig.SPEC.isLoaded() && CultivarServerConfig.TAKE_SEEDLINGS.get()) {
+            out.add(Math.min(2, out.size()), Component.translatable("cultivar.cross.take_seedling").withStyle(ChatFormatting.AQUA));
+        }
+        return out;
     }
 
     public static List<Component> lines(Subject s) {
@@ -214,6 +219,15 @@ public final class CropInfo {
         }
     }
 
+    /** As above for a trellis, which also says when a tall plant needs more trellis than it has. Server side. */
+    public static void warnAfterPlanting(CropBlockEntity crop, net.minecraft.world.entity.player.@Nullable Player player) {
+        if (player != null && crop.hasPlant() && crop.segmentsMissing() > 0 && !PlantStatus.of(crop.plant()).kind().isProblem()) {
+            player.sendOverlayMessage(Component.translatable("cultivar.planting.tall", crop.segmentsMissing()).withStyle(ChatFormatting.YELLOW));
+            return;
+        }
+        warnAfterPlanting(crop.plant(), player);
+    }
+
     /** The first unmet requirement and what to do about it, on one line. Built from parts, so each player reads their own language. */
     private static @Nullable Component warning(PlantStatus status) {
         return status.failing().stream().findFirst().flatMap(check -> check.condition().describe().map(what -> {
@@ -252,9 +266,9 @@ public final class CropInfo {
     // ---------------------------------------------------------------- grafting frame
 
     /**
-     * An empty grafting frame: what it's waiting on. Ripe neighbours are parents; for each pair that has a
-     * mutation, whether its habitat is met here, and if not, which requirement blocks it. The child isn't named, so the
-     * readout never spoils a discovery.
+     * An empty grafting frame: what it's waiting on, then for each pair of ripe neighbours that has a mutation whether its
+     * habitat is met here and, if not, which requirement blocks it. A child is only named once this player's JEI would
+     * show the cross, so the readout never spoils a discovery.
      */
     static List<Component> crossLines(CropBlockEntity frame) {
         List<Component> out = new ArrayList<>();
@@ -265,6 +279,7 @@ public final class CropInfo {
         }
         List<Holder<com.kragnoth.cultivar.api.plant.Plant>> ripe = new ArrayList<>();
         int growing = 0;
+        boolean onSoil = false;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             if (level.getBlockEntity(frame.getBlockPos().relative(d)) instanceof CropBlockEntity n && n.hasPlant()) {
                 if (n.isMature()) {
@@ -272,11 +287,20 @@ public final class CropInfo {
                 } else {
                     growing++;
                 }
+            } else if (level.getBlockEntity(frame.getBlockPos().relative(d)) instanceof com.kragnoth.cultivar.content.field.FieldCropBlockEntity) {
+                onSoil = true;
             }
+        }
+        if (onSoil && ripe.size() < 2) {
+            out.add(Component.translatable("cultivar.cross.needs_trellis").withStyle(ChatFormatting.YELLOW));
         }
         if (ripe.isEmpty()) {
             out.add(Component.translatable(growing > 0 ? "cultivar.cross.waiting_growing" : "cultivar.cross.no_parents", growing)
                     .withStyle(ChatFormatting.YELLOW));
+            return out;
+        }
+        if (ripe.size() == 1 && growing > 0) {
+            out.add(Component.translatable("cultivar.cross.waiting_growing", growing).withStyle(ChatFormatting.YELLOW));
             return out;
         }
         if (ripe.size() == 1) {
@@ -289,12 +313,15 @@ public final class CropInfo {
             return out;
         }
         var ctx = frame.growthContext(frame.soil());
-        boolean possible = false;
-        java.util.LinkedHashMap<String, Component> blockers = new java.util.LinkedHashMap<>();
+        int possible = 0;
+        List<Component> named = new ArrayList<>(), blocked = new ArrayList<>();
         for (Mutation m : level.registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.MUTATION)) {
             if (!anyPair(ripe, m)) {
                 continue;
             }
+            boolean known = isKnownCross(m);
+            Component child = known ? CultivarSeedItem.plantName(Genome.base(m.child())) : Component.translatable("cultivar.cross.unknown_child");
+            List<Component> missing = new ArrayList<>();
             boolean met = true;
             for (GrowthCondition c : m.conditions()) {
                 GrowthResponse r;
@@ -305,24 +332,46 @@ public final class CropInfo {
                 }
                 if (r != GrowthResponse.FERTILE) {
                     met = false;
-                    requirementLine(new PlantStatus.Check(c, r, c.current(ctx))).ifPresent(line -> {
-                        if (blockers.putIfAbsent(line.getString(), line) == null) {
-                            howToLine(c).ifPresent(how -> blockers.put(line.getString() + "?", how));
-                        }
-                    });
+                    requirementLine(new PlantStatus.Check(c, r, c.current(ctx))).ifPresent(missing::add);
+                    howToLine(c).ifPresent(missing::add);
                 }
             }
-            possible |= met;
+            if (!met) {
+                blocked.add(Component.translatable("cultivar.cross.not_here", child).withStyle(ChatFormatting.GOLD));
+                blocked.addAll(missing);
+                continue;
+            }
+            possible++;
+            if (known) {
+                named.add(Component.literal("  ").append(child).append(" " + Math.round(m.chance() * 100) + "%").withStyle(ChatFormatting.GREEN));
+            }
         }
-        if (possible) {
+        if (possible > named.size()) {
             out.add(Component.translatable("cultivar.cross.possible").withStyle(ChatFormatting.GREEN));
-        } else if (!blockers.isEmpty()) {
-            out.add(Component.translatable("cultivar.cross.blocked").withStyle(ChatFormatting.GOLD));
-            out.addAll(blockers.values());
-        } else {
+        }
+        if (!named.isEmpty()) {
+            out.add(Component.translatable("cultivar.cross.can_give").withStyle(ChatFormatting.GREEN));
+            out.addAll(named);
+        }
+        if (possible > 1) {
+            out.add(Component.translatable("cultivar.cross.compete").withStyle(ChatFormatting.GRAY));
+        }
+        out.addAll(blocked);
+        if (possible == 0 && blocked.isEmpty()) {
             out.add(Component.translatable("cultivar.cross.same").withStyle(ChatFormatting.GRAY));
         }
         return out;
+    }
+
+    /** Whether this player's JEI shows the cross (both parents known; with {@code showReachableCrosses} off, the child too). */
+    private static boolean isKnownCross(Mutation m) {
+        if (CultivarServerConfig.SPEC.isLoaded() && CultivarServerConfig.REVEAL_ALL_MUTATIONS.get()) {
+            return true;
+        }
+        var known = com.kragnoth.cultivar.content.ledger.ClientKnowledge.get();
+        boolean reachable = !CultivarServerConfig.SPEC.isLoaded() || CultivarServerConfig.SHOW_REACHABLE_CROSSES.get();
+        return m.parentA().unwrapKey().map(known::knows).orElse(false) && m.parentB().unwrapKey().map(known::knows).orElse(false)
+                && (reachable || m.child().unwrapKey().map(known::knows).orElse(false));
     }
 
     private static boolean anyPair(List<Holder<com.kragnoth.cultivar.api.plant.Plant>> ripe, Mutation m) {
