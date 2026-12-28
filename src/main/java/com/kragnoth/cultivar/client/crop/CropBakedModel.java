@@ -55,7 +55,8 @@ public class CropBakedModel extends BakedModelWrapper<BakedModel> {
     /** A crop model turned by {@code quarterTurns} × 90° about the block's vertical axis. */
     private record ModelKey(ResourceLocation model, int quarterTurns) {}
 
-    private record Key(ResourceLocation texture, PlantRender.Shape shape) {}
+    /** {@code outside}: a weed's planes stand just outside a crop's, so it shows among wheat. */
+    private record Key(ResourceLocation texture, PlantRender.Shape shape, boolean outside) {}
 
     private final Map<Key, List<BakedQuad>> cache = new ConcurrentHashMap<>();
     private final Map<ModelKey, List<BakedQuad>> modelCache = new ConcurrentHashMap<>();
@@ -150,10 +151,10 @@ public class CropBakedModel extends BakedModelWrapper<BakedModel> {
         if (visual.plant() != null && visual.model()) {
             out.addAll(modelCache.computeIfAbsent(new ModelKey(visual.plant(), visual.quarterTurns()), this::bakeModel));
         } else if (visual.plant() != null) {
-            out.addAll(cache.computeIfAbsent(new Key(visual.plant(), visual.shape()), CropBakedModel::bake));
+            out.addAll(cache.computeIfAbsent(new Key(visual.plant(), visual.shape(), false), CropBakedModel::bake));
         }
         if (visual.weed() != null) {
-            out.addAll(cache.computeIfAbsent(new Key(visual.weed(), PlantRender.Shape.HASH), CropBakedModel::bake));
+            out.addAll(cache.computeIfAbsent(new Key(visual.weed(), PlantRender.Shape.HASH, true), CropBakedModel::bake));
         }
         for (int i = 0; i < visual.soilOverlays().size(); i++) {
             ResourceLocation tex = visual.soilOverlays().get(i);
@@ -283,7 +284,7 @@ public class CropBakedModel extends BakedModelWrapper<BakedModel> {
                 .getAtlas(InventoryMenu.BLOCK_ATLAS).getSprite(key.texture());
         List<BakedQuad> quads = new ArrayList<>();
         if (key.shape() == PlantRender.Shape.HASH) {
-            for (float c : new float[]{0.25f, 0.75f}) {
+            for (float c : key.outside() ? new float[]{0.19f, 0.81f} : new float[]{0.25f, 0.75f}) {
                 plane(quads, sprite, c, 0, c, 1, Direction.EAST);   // x = c, spans z
                 plane(quads, sprite, 0, c, 1, c, Direction.SOUTH);  // z = c, spans x
             }
