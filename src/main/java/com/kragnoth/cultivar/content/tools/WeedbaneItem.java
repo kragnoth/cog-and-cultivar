@@ -51,7 +51,7 @@ public class WeedbaneItem extends Item {
     }
 
     /** The plant logic of a field crop or trellis at {@code pos} (any segment). */
-    static Optional<PlantCore> plantAt(Level level, BlockPos pos) {
+    public static Optional<PlantCore> plantAt(Level level, BlockPos pos) {
         if (level.getBlockState(pos).getBlock() instanceof FieldCropBlock) {
             return FieldCropBlock.baseEntity(level, pos).map(FieldCropBlockEntity::plant);
         }

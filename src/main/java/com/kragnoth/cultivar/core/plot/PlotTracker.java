@@ -52,6 +52,16 @@ public final class PlotTracker<T extends BlockEntity> {
         return members;
     }
 
+    /** A member is going away (broken, or carried off by a contraption): nobody keeps using this tick's list. */
+    public void forget() {
+        List<T> old = members;
+        if (old != null) {
+            for (T member : old) {
+                trackerOf.apply(member).members = null;
+            }
+        }
+    }
+
     /** True if any member of the plot has a redstone signal. */
     public boolean isPowered() {
         long now = now();

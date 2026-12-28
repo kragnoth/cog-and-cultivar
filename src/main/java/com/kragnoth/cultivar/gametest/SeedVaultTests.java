@@ -9,6 +9,7 @@ import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.vault.SeedVaultBlock;
 import com.kragnoth.cultivar.content.vault.SeedVaultBlockEntity;
+import com.kragnoth.cultivar.content.vault.VaultMenu;
 import com.kragnoth.cultivar.content.vault.VaultModule;
 import com.kragnoth.cultivar.content.vault.VaultStorage;
 import net.minecraft.core.BlockPos;
@@ -166,6 +167,59 @@ public final class SeedVaultTests {
         h.setBlock(copy, state);
         VaultModule.VAULT.get().setPlacedBy(h.getLevel(), h.absolutePos(copy), state, null, item.copy());
         h.assertTrue(((SeedVaultBlockEntity) h.getBlockEntity(copy)).storage.isEmpty(), "a copy of the item restores nothing");
+        h.succeed();
+    }
+
+    /** A new kind of seed put into a full vault's input slot stays in the slot (it used to loop until the server crashed). */
+    @GameTest(template = "empty")
+    public static void fullVaultRefusesQuietly(GameTestHelper h) {
+        Holder<Plant> wheat = plant(h, "wheat");
+        BlockPos at = new BlockPos(1, 1, 1);
+        h.setBlock(at, VaultModule.VAULT.get().defaultBlockState());
+        h.setBlock(at.above(), VaultModule.VAULT.get().defaultBlockState().setValue(SeedVaultBlock.HALF, DoubleBlockHalf.UPPER));
+        SeedVaultBlockEntity vault = (SeedVaultBlockEntity) h.getBlockEntity(at);
+        for (int i = 0; vault.storage.distinct() < VaultStorage.maxGenomes(); i++) {
+            vault.storage.insert(CultivarSeedItem.of(genome(wheat, i), true), false);
+        }
+        var player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        var menu = new VaultMenu(1, player.getInventory(), h.absolutePos(at));
+        ItemStack extra = CultivarSeedItem.of(genome(plant(h, "carrot"), 0), true);
+        boolean looped = false;
+        try {
+            menu.getSlot(0).set(extra);
+        } catch (StackOverflowError e) {
+            looped = true;
+        }
+        h.assertTrue(!looped, "putting a seed in a full vault must not loop");
+        h.assertTrue(menu.getSlot(0).getItem().getCount() == 1, "the seed stays in the slot");
+        menu.getSlot(0).set(CultivarSeedItem.of(genome(wheat, 0), true));
+        h.assertTrue(menu.getSlot(0).getItem().isEmpty(), "a kind it already holds still goes in");
+        h.succeed();
+    }
+
+    private static Genome genome(Holder<Plant> plant, int i) {
+        return Genome.base(plant).with(CoreModule.GAIN.getKey(), AllelePair.of(1 + i % 10, 1 + i % 10))
+                .with(CoreModule.GROWTH.getKey(), AllelePair.of(1 + i / 10 % 10, 1 + i / 10 % 10))
+                .with(CoreModule.STRENGTH.getKey(), AllelePair.of(1 + i / 100 % 10, 1 + i / 100 % 10))
+                .with(CoreModule.VIGOUR.getKey(), AllelePair.of(1 + i / 1000 % 10, 1 + i / 1000 % 10));
+    }
+
+    /** Contraptions must not carry a vault (Create would lose half of it, seeds and all), and one click stores one stack. */
+    @GameTest(template = "empty")
+    public static void vaultStaysPutAndTakesOneStack(GameTestHelper h) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        var state = VaultModule.VAULT.get().defaultBlockState();
+        h.assertTrue(!com.simibubi.create.api.contraption.BlockMovementChecks.isMovementAllowed(state, h.getLevel(), h.absolutePos(at)),
+                "Create leaves the vault where it is");
+        h.setBlock(at, state);
+        h.setBlock(at.above(), state.setValue(SeedVaultBlock.HALF, DoubleBlockHalf.UPPER));
+        SeedVaultBlockEntity vault = (SeedVaultBlockEntity) h.getBlockEntity(at);
+        var player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack seeds = CultivarSeedItem.of(genome(plant(h, "wheat"), 0), true).copyWithCount(10);
+        player.getInventory().setItem(20, seeds.copy());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, seeds.copy());
+        h.useBlock(at, player);
+        h.assertTrue(vault.storage.total() == 10, "only the held stack goes in: " + vault.storage.total());
         h.succeed();
     }
 }

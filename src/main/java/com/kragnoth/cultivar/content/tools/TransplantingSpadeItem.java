@@ -35,16 +35,17 @@ import java.util.List;
  * first, leaving its crop unharmed; given a trellis of its own it grows again after every picking.
  */
 public class TransplantingSpadeItem extends Item {
-    public record Held(Genome genome, int stage, boolean assayed, boolean seen) {
+    public record Held(Genome genome, int stage, boolean assayed, boolean seen, int forced) {
         public static final Codec<Held> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Genome.CODEC.fieldOf("genome").forGetter(Held::genome),
                 Codec.INT.fieldOf("stage").forGetter(Held::stage),
                 Codec.BOOL.optionalFieldOf("assayed", false).forGetter(Held::assayed),
-                Codec.BOOL.optionalFieldOf("seen", false).forGetter(Held::seen)
+                Codec.BOOL.optionalFieldOf("seen", false).forGetter(Held::seen),
+                Codec.INT.optionalFieldOf("forced", 0).forGetter(Held::forced)
         ).apply(i, Held::new));
         public static final StreamCodec<RegistryFriendlyByteBuf, Held> STREAM_CODEC = StreamCodec.composite(
                 Genome.STREAM_CODEC, Held::genome, ByteBufCodecs.VAR_INT, Held::stage, ByteBufCodecs.BOOL, Held::assayed,
-                ByteBufCodecs.BOOL, Held::seen, Held::new);
+                ByteBufCodecs.BOOL, Held::seen, ByteBufCodecs.VAR_INT, Held::forced, Held::new);
     }
 
     public record HeldWeed(Holder<Weed> weed, int stage) {
@@ -79,7 +80,7 @@ public class TransplantingSpadeItem extends Item {
         Held held = stack.get(ToolsModule.SPADE_PLANT.get());
         if (held == null && crop.hasPlant()) {
             if (!level.isClientSide()) {
-                crop.uproot().ifPresent(u -> stack.set(ToolsModule.SPADE_PLANT.get(), new Held(u.genome(), u.stage(), u.assayed(), u.seen())));
+                crop.uproot().ifPresent(u -> stack.set(ToolsModule.SPADE_PLANT.get(), new Held(u.genome(), u.stage(), u.assayed(), u.seen(), u.forced())));
                 level.playSound(null, ctx.getClickedPos(), SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
             return InteractionResult.sidedSuccess(level.isClientSide());
@@ -88,6 +89,7 @@ public class TransplantingSpadeItem extends Item {
             if (!level.isClientSide() && crop.plant(held.genome(), held.stage())) {
                 crop.setAssayed(held.assayed());
                 crop.plant().setSeen(held.seen());
+                crop.plant().setForced(held.forced());
                 stack.remove(ToolsModule.SPADE_PLANT.get());
                 if (ctx.getPlayer() != null) {
                     stack.hurtAndBreak(1, ctx.getPlayer(), net.minecraft.world.entity.LivingEntity.getSlotForHand(ctx.getHand()));
@@ -141,7 +143,7 @@ public class TransplantingSpadeItem extends Item {
         if (held == null && field.isPresent() && field.get().plant().hasPlant()) {
             if (!level.isClientSide()) {
                 var f = field.get();
-                f.plant().uproot().ifPresent(u -> stack.set(ToolsModule.SPADE_PLANT.get(), new Held(u.genome(), u.stage(), u.assayed(), u.seen())));
+                f.plant().uproot().ifPresent(u -> stack.set(ToolsModule.SPADE_PLANT.get(), new Held(u.genome(), u.stage(), u.assayed(), u.seen(), u.forced())));
                 level.removeBlock(f.getBlockPos(), false);
                 level.playSound(null, f.getBlockPos(), SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }
@@ -150,6 +152,7 @@ public class TransplantingSpadeItem extends Item {
         if (held != null && ctx.getClickedFace() == net.minecraft.core.Direction.UP) {
             var result = FieldPlanting.plant(level, ctx.getClickedPos(), held.genome(), held.stage(), held.assayed(), held.seen(), ctx.getPlayer());
             if (result == FieldPlanting.Result.PLANTED && !level.isClientSide()) {
+                FieldCropBlock.baseEntity(level, ctx.getClickedPos().above()).ifPresent(f -> f.plant().setForced(held.forced()));
                 stack.remove(ToolsModule.SPADE_PLANT.get());
                 if (ctx.getPlayer() != null) {
                     stack.hurtAndBreak(1, ctx.getPlayer(), net.minecraft.world.entity.LivingEntity.getSlotForHand(ctx.getHand()));

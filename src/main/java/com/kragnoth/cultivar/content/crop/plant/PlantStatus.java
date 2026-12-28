@@ -123,7 +123,7 @@ public record PlantStatus(Kind kind, List<Check> requirements) {
         int rolls = (knownGain ? GrowthMath.harvestRolls(plant.stat(CoreModule.GAIN.getKey())) : 1) * segments;
         List<Yield> out = new ArrayList<>();
         for (Product product : p.products()) {
-            double c = Math.min(1, product.chance());
+            double c = Math.min(1, product.chance()) * (product.item().is(PlantCore.NATURAL_ONLY) ? plant.naturalShare() : 1);
             double chance = 1 - Math.pow(1 - c, rolls);
             double average = rolls * c * (product.min() + product.max()) / 2.0;
             out.add(new Yield(product, chance, average));

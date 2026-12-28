@@ -114,6 +114,8 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
     /** Work toward the next cycle: |RPM| / 32 per tick; a cycle every 10 at 32 RPM. */
     private float cycleProgress;
     private int heldCycles;
+    /** The plant above came from this plot's stock, so it is the plot's to clear away. */
+    private boolean ownPlant;
     private boolean needsSync;
     private final PlotTracker<TrialBedBlockEntity> tracker =
             new PlotTracker<>(this, TrialBedBlockEntity.class, MAX_BEDS, b -> b.tracker);
@@ -124,6 +126,12 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
 
     @Override
     public void addBehaviours(List<com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour> behaviours) {}
+
+    @Override
+    public void invalidate() {
+        tracker.forget();
+        super.invalidate();
+    }
 
     @Override
     public void tick() {
@@ -286,12 +294,14 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
             if (crop.hasPlant()) {
                 // A child was born: was it a mutation? Record it, then clear and re-arm the frame.
                 recordIfMutation(server, crop);
+                giveBack(server, crop, crop.sproutedHere());
                 crop.uproot();
             }
             server.setBlock(above, server.getBlockState(above).setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
             return;
         }
         if (!crop.hasPlant()) {
+            ownPlant = false;
             plantRandom(crop, random);
             return;
         }
@@ -303,6 +313,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         if (crop.isMature()) {
             if (heldCycles++ >= CultivarServerConfig.TRIAL_HOLD_CYCLES.get()) {
                 heldCycles = 0;
+                giveBack(server, crop, ownPlant);
                 crop.uproot();
                 plantRandom(crop, random); // rotate to test new pairs
             }
@@ -310,6 +321,13 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         }
         if (random.nextInt(8) == 0) {
             there.randomTick(server, above, random); // research rigs grow briskly
+        }
+    }
+
+    /** A plant someone else set here drops its seed before the bed clears it. */
+    private static void giveBack(ServerLevel server, com.kragnoth.cultivar.content.crop.CropBlockEntity crop, boolean ours) {
+        if (!ours && crop.hasPlant()) {
+            Block.popResource(server, crop.getBlockPos(), crop.seedStack());
         }
     }
 
@@ -331,6 +349,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         ItemStack from = bed.inventory.getStackInSlot(pick[1]);
         TrellisBlock.genomeFor(from, level).ifPresent(g -> {
             if (crop.plant(g, from)) {
+                ownPlant = true;
                 bed.inventory.extractItem(pick[1], 1, false);
             }
         });
@@ -431,6 +450,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         tag.putInt("Timer", timer);
         if (!clientPacket) {
             tag.putFloat("CycleProgress", cycleProgress);
+            tag.putBoolean("OwnPlant", ownPlant);
         }
     }
 
@@ -441,6 +461,7 @@ public class TrialBedBlockEntity extends com.simibubi.create.content.kinetics.ba
         timer = tag.getInt("Timer");
         if (!clientPacket) {
             cycleProgress = tag.getFloat("CycleProgress");
+            ownPlant = !tag.contains("OwnPlant") || tag.getBoolean("OwnPlant"); // beds from older versions: theirs
         }
     }
 

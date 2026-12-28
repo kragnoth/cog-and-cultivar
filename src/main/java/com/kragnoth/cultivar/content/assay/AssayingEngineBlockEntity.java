@@ -228,6 +228,12 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     // ---------------------------------------------------------------- work
 
     @Override
+    public void invalidate() {
+        unit.forget();
+        super.invalidate();
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (level == null || level.isClientSide) {

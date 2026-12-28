@@ -63,6 +63,8 @@ public class CuttingItem extends Item {
                     if (took) {
                         com.kragnoth.cultivar.content.field.FieldPlanting.plant(level, ctx.getClickedPos(), genome, START_STAGE,
                                 stack.has(CoreModule.ASSAYED.get()), seen(stack), ctx.getPlayer());
+                        com.kragnoth.cultivar.content.field.FieldCropBlock.baseEntity(level, ctx.getClickedPos().above())
+                                .ifPresent(f -> f.plant().setForced(START_STAGE)); // a head start, not growth
                     } else {
                         level.playSound(null, ctx.getClickedPos(), SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 1f, 1f);
                         if (ctx.getPlayer() != null) {
@@ -88,6 +90,7 @@ public class CuttingItem extends Item {
         if (took) {
             crop.setAssayed(stack.has(CoreModule.ASSAYED.get()));
             crop.plant().setSeen(seen(stack));
+            crop.plant().setForced(START_STAGE); // a head start, not growth
         }
         if (ctx.getPlayer() == null || !ctx.getPlayer().getAbilities().instabuild) {
             stack.shrink(1);
