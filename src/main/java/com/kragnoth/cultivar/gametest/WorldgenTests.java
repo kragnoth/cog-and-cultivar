@@ -20,6 +20,11 @@ public final class WorldgenTests {
         for (String piece : new String[]{"greenhouse", "lean_to"}) {
             StructureTemplate t = server.getStructureManager().get(Cultivar.id("derelict_conservatory/" + piece)).orElse(null);
             h.assertTrue(t != null && t.getSize().getX() > 5, piece + " template loads");
+            var panes = t.filterBlocks(net.minecraft.core.BlockPos.ZERO, new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(),
+                    net.minecraft.world.level.block.Blocks.GLASS_PANE);
+            h.assertTrue(!panes.isEmpty() && panes.stream().allMatch(b -> java.util.stream.Stream.of(net.minecraft.world.level.block.CrossCollisionBlock.NORTH,
+                    net.minecraft.world.level.block.CrossCollisionBlock.EAST, net.minecraft.world.level.block.CrossCollisionBlock.SOUTH, net.minecraft.world.level.block.CrossCollisionBlock.WEST)
+                    .anyMatch(side -> b.state().getValue(side))), piece + " glass panes are joined");
         }
         var loot = server.reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, Cultivar.id("chests/derelict_conservatory")));
         h.assertTrue(loot != net.minecraft.world.level.storage.loot.LootTable.EMPTY, "chest loot table loads");

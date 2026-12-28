@@ -55,7 +55,8 @@ public class CropBakedModel extends DelegateBlockStateModel {
     /** A crop model turned by {@code quarterTurns} × 90° about the block's vertical axis. */
     private record ModelKey(Identifier model, int quarterTurns) {}
 
-    private record Key(Identifier texture, PlantRender.Shape shape) {}
+    /** {@code outside}: a weed's planes stand just outside a crop's, so it shows among wheat. */
+    private record Key(Identifier texture, PlantRender.Shape shape, boolean outside) {}
 
     /** Baked quads, shared by every wrapped block state of one resource reload. */
     static final class Cache {
@@ -158,10 +159,10 @@ public class CropBakedModel extends DelegateBlockStateModel {
         if (visual.plant() != null && visual.model()) {
             out.addAll(cache.models.computeIfAbsent(new ModelKey(visual.plant(), visual.quarterTurns()), this::bakeModel));
         } else if (visual.plant() != null) {
-            out.addAll(cache.planes.computeIfAbsent(new Key(visual.plant(), visual.shape()), CropBakedModel::bake));
+            out.addAll(cache.planes.computeIfAbsent(new Key(visual.plant(), visual.shape(), false), CropBakedModel::bake));
         }
         if (visual.weed() != null) {
-            out.addAll(cache.planes.computeIfAbsent(new Key(visual.weed(), PlantRender.Shape.HASH), CropBakedModel::bake));
+            out.addAll(cache.planes.computeIfAbsent(new Key(visual.weed(), PlantRender.Shape.HASH, true), CropBakedModel::bake));
         }
         for (int i = 0; i < visual.soilOverlays().size(); i++) {
             Identifier tex = visual.soilOverlays().get(i);
@@ -281,7 +282,7 @@ public class CropBakedModel extends DelegateBlockStateModel {
         TextureAtlasSprite sprite = BlockSprites.get(key.texture());
         List<BakedQuad> quads = new ArrayList<>();
         if (key.shape() == PlantRender.Shape.HASH) {
-            for (float c : new float[]{0.25f, 0.75f}) {
+            for (float c : key.outside() ? new float[]{0.19f, 0.81f} : new float[]{0.25f, 0.75f}) {
                 plane(quads, sprite, c, 0, c, 1, Direction.EAST);   // x = c, spans z
                 plane(quads, sprite, 0, c, 1, c, Direction.SOUTH);  // z = c, spans x
             }

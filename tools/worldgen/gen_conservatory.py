@@ -82,7 +82,26 @@ class Template:
                 for z in range(z0, z1 + 1):
                     self.set(x, y, z, state)
 
+    def connect(self):
+        """Joins glass panes and walls to what stands beside them: world generation places blocks as saved."""
+        def solid(pos):
+            name = self.blocks.get(pos, ('minecraft:air',))[0].partition('[')[0]
+            return name in (PANE, POST, BEAM, GLASS, FOUNDATION, 'minecraft:crafting_table', 'minecraft:barrel')
+
+        joined = {}
+        for (x, y, z), (state, nbt) in self.blocks.items():
+            if state not in (PANE, POST):
+                continue
+            above = self.blocks.get((x, y + 1, z), ('minecraft:air',))[0] != 'minecraft:air'
+            on, off = ('true', 'false') if state == PANE else ('tall' if above else 'low', 'none')
+            sides = {'east': (x + 1, y, z), 'north': (x, y, z - 1), 'south': (x, y, z + 1), 'west': (x - 1, y, z)}
+            props = [f'{side}={on if solid(at) else off}' for side, at in sides.items()]
+            props += ['waterlogged=false'] + (['up=true'] if state == POST else [])
+            joined[(x, y, z)] = (f'{state}[{",".join(props)}]', nbt)
+        self.blocks.update(joined)
+
     def save(self, path):
+        self.connect()
         palette, index, blocks = [], {}, []
         for (x, y, z), (state, nbt) in sorted(self.blocks.items()):
             if state not in index:
