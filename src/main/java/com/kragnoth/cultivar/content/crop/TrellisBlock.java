@@ -314,7 +314,7 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
                 Genome genome = crop.genome();
                 java.util.List<ItemStack> drops = new java.util.ArrayList<>();
                 crop.harvest(drops::add);
-                com.kragnoth.cultivar.content.tools.SeedSatchelItem.handSeed(player, genome, crop.isAssayed(), drops::add);
+                com.kragnoth.cultivar.content.tools.SeedSatchelItem.handSeeds(player, genome, crop.isAssayed(), drops::add);
                 com.kragnoth.cultivar.api.event.CropEvent.Harvested.post(player, pos, genome, drops).forEach(drop -> popResource(level, pos, drop));
                 level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
             }

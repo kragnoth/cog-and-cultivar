@@ -176,7 +176,7 @@ public final class CultivarScenes {
         weed(scene, f, "cultivar:rust_rot", 2);
         scene.world().modifyBlockEntityNBT(util.select().position(f), CropBlockEntity.class, tag -> { }, true);
         scene.idle(10);
-        scene.overlay().showText(90).text("Now and then a lucky weed turns up beside a crop. It does no harm. Pick it ripe for a haul, or move it to its own trellis with a Transplanting Spade and it keeps growing back.")
+        scene.overlay().showText(90).text("Now and then a lucky weed turns up beside a crop. It does no harm. Pick it ripe for a haul, or move it to its own trellis with a Transplanting Spade and it slowly grows back after each picking.")
                 .pointAt(util.vector().topOf(f)).placeNearTarget().colored(PonderPalette.RED).attachKeyFrame();
         scene.idle(60);
         scene.overlay().showControls(util.vector().topOf(f), Pointing.DOWN, 30).rightClick().withItem(new ItemStack(Items.IRON_HOE));
@@ -203,7 +203,7 @@ public final class CultivarScenes {
         crop(scene, util, p2, "minecraft:carrot", 2, 7);
         scene.overlay().showText(90).text("Every seed carries four stats, each from 1 to 10.").independent(10).attachKeyFrame();
         scene.idle(30);
-        scene.overlay().showText(140).text("Gain: more produce per harvest. Growth: ripens faster. Strength: copes with worse soil and light; at 10 it grows on any soil. Vigor: crosses more readily and passes on better stats.")
+        scene.overlay().showText(140).text("Gain: more produce per harvest. Growth: ripens faster. Strength: drops more seeds and copes with worse soil and light; at 10 it grows on any soil. Vigor: crosses more readily and passes on better stats.")
                 .independent(40);
         scene.idle(150);
 

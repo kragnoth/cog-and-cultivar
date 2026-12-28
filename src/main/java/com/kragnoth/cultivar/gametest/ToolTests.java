@@ -105,7 +105,7 @@ public final class ToolTests {
     }
 
     @CultivarTest
-    public static void satchelHarvestsSeedsByVigour(GameTestHelper h) {
+    public static void satchelHarvestsSeedsByStrength(GameTestHelper h) {
         var wheat = h.getLevel().registryAccess().lookupOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.PLANT)
                 .getOrThrow(net.minecraft.resources.ResourceKey.create(com.kragnoth.cultivar.api.CultivarRegistries.PLANT,
                         net.minecraft.resources.Identifier.withDefaultNamespace("wheat")));
@@ -114,10 +114,12 @@ public final class ToolTests {
         h.setBlock(pos, com.kragnoth.cultivar.content.crop.CropModule.TIMBER_TRELLIS.get());
         var crop = h.getBlockEntity(pos, com.kragnoth.cultivar.content.crop.CropBlockEntity.class);
         var stats = new java.util.HashMap<>(Genome.base(wheat).stats());
-        stats.put(CoreModule.VIGOUR.getKey(), new com.kragnoth.cultivar.api.genetics.AllelePair(10, 10));
+        stats.put(CoreModule.STRENGTH.getKey(), new com.kragnoth.cultivar.api.genetics.AllelePair(10, 10));
+        h.assertTrue(SeedSatchelItem.seedChance(new Genome(wheat, stats)) == 1, "Strength 10 always gives seeds");
+        stats.put(CoreModule.STRENGTH.getKey(), new com.kragnoth.cultivar.api.genetics.AllelePair(3, 3));
         Genome strong = new Genome(wheat, stats);
-        h.assertTrue(Math.abs(SeedSatchelItem.seedChance(strong) - 0.75) < 1e-9, "vigour 10 gives 75%");
-        h.assertTrue(Math.abs(SeedSatchelItem.seedChance(Genome.base(wheat)) - 0.30) < 1e-9, "vigour 1 gives 30%");
+        h.assertTrue(Math.abs(SeedSatchelItem.seedChance(strong) - 0.5714) < 1e-9, "Strength 3 rolls like vanilla wheat");
+        h.assertTrue(SeedSatchelItem.seedChance(Genome.base(wheat)) < 0.5, "Strength 1 gives fewer");
 
         ItemStack satchel = new ItemStack(ToolsModule.SEED_SATCHEL.get());
         var random = net.minecraft.util.RandomSource.create(5L);
@@ -132,7 +134,7 @@ public final class ToolTests {
             h.assertTrue(!crop.isMature(), "a satchel harvest resets the plant like any harvest");
         }
         produce = drops.stream().filter(s -> s.is(net.minecraft.world.item.Items.WHEAT)).mapToInt(ItemStack::getCount).sum();
-        h.assertTrue(seeds > 260 && seeds < 340, "about 75% of harvests give a seed, got " + seeds);
+        h.assertTrue(seeds > 185 && seeds < 272, "about 57% of harvests give a seed, got " + seeds);
         h.assertTrue(produce > 0, "produce still drops");
         h.assertTrue(satchel.get(ToolsModule.SATCHEL_CONTENTS.get()).total() == Math.min(seeds, SeedSatchelItem.CAPACITY),
                 "seeds go into the satchel until it's full");

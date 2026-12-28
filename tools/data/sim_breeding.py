@@ -9,8 +9,8 @@ import random, statistics as st, sys
 MAX=10; RT_SEC=68.3
 def expr(p): return max(p)
 def drift(a, m):
-    if random.random() >= 0.25 + 0.02*m: return a
-    up = min(0.9, max(0.2, 0.75 - 0.05*(a-1) + 0.02*(m-1)))
+    if random.random() >= 0.3 + 0.02*m: return a
+    up = min(0.9, max(0.2, 0.75 - 0.04*(a-1) + 0.02*(m-1)))
     return max(1,min(MAX, a + (1 if random.random() < up else -1)))
 def child(a,b):
     out={}

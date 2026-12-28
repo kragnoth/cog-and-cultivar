@@ -135,7 +135,11 @@ item's effect and counts soils it can bring into range on each plant's Growing p
   `rake_products` is what picking a ripe one gives. An optional `habitat` list of growth conditions limits where one
   turns up. `lethal` and `aggressive` weeds still set crops back or spread; none of the shipped ones do.
   Server config: `growth.weedsEnabled`, `growth.weedChance` (1 = as shipped), `planter_bed.weedMultiplier` (0 = none).
-- **Seeds from hand harvests:** `genetics.handHarvestSeeds` (default on) gives one seed per right-click harvest.
+- **Seeds from harvests:** with `genetics.handHarvestSeeds` on (the default), a harvest by hand rolls for seeds
+  `handSeedRolls` times (3, like vanilla wheat). Each roll succeeds with `seedChance` at Strength 3 (0.5714, vanilla's)
+  and rises to certain at Strength 10. Deployers with a Seed Satchel and Planter Beds roll `machineSeedRolls` times (1).
+- **Breed-mode speed:** `planter_bed.breedSpeedCurve` (0.5) sets how much RPM above 32 speeds up Planter Beds in Breed
+  mode. 1 gives the full speed; the other modes always get it.
 - **Advancements and quests** can use the `cultivar:learned_plant` trigger: optional `plant` (that species was
   learned), `bred: true` (any bred species), `complete: true` (every species known).
 - **Seed colours** are automatic: each species' seed is tinted from its first product's sprite. Set

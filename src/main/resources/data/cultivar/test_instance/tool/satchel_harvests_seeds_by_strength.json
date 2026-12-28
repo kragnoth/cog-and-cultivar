@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "function": "cultivar:tool/satchel_harvests_seeds_by_vigour",
+  "function": "cultivar:tool/satchel_harvests_seeds_by_strength",
   "environment": "cultivar:noon",
   "structure": "cultivar:empty",
   "max_ticks": 100

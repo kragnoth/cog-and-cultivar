@@ -15,6 +15,7 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.DoubleValue WRONG_SOIL_SPEED;
     public static final ModConfigSpec.BooleanValue WEEDS_ENABLED;
     public static final ModConfigSpec.DoubleValue WEED_CHANCE;
+    public static final ModConfigSpec.DoubleValue WEED_TRELLIS_SPEED;
     public static final ModConfigSpec.BooleanValue WATER_SHIFTS_HUMIDITY;
     public static final ModConfigSpec.IntValue CONDITIONER_MAX_STEPS;
     public static final ModConfigSpec.IntValue SHADE_MAX_LIGHT;
@@ -22,6 +23,7 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.IntValue LAMP_MIN_LIGHT;
     public static final ModConfigSpec.IntValue WORK_BUDGET_PER_TICK;
     public static final ModConfigSpec.IntValue BED_CYCLE;
+    public static final ModConfigSpec.DoubleValue BED_BREED_SPEED_CURVE;
     public static final ModConfigSpec.IntValue BED_TICKS_PER_MB;
     public static final ModConfigSpec.IntValue BED_GROWTH_ODDS;
     public static final ModConfigSpec.IntValue BED_FERTILIZER_ODDS;
@@ -55,8 +57,9 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.BooleanValue REVEAL_ALL_MUTATIONS;
     public static final ModConfigSpec.BooleanValue SHOW_REACHABLE_CROSSES;
     public static final ModConfigSpec.BooleanValue HAND_HARVEST_SEEDS;
-    public static final ModConfigSpec.DoubleValue SATCHEL_SEED_BASE;
-    public static final ModConfigSpec.DoubleValue SATCHEL_SEED_PER_VIGOUR;
+    public static final ModConfigSpec.DoubleValue SEED_CHANCE;
+    public static final ModConfigSpec.IntValue HAND_SEED_ROLLS;
+    public static final ModConfigSpec.IntValue MACHINE_SEED_ROLLS;
     public static final ModConfigSpec.BooleanValue INFLUENCE_ENABLED;
     public static final ModConfigSpec.DoubleValue MAX_MUTATION_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue MIN_WEED_MULTIPLIER;
@@ -74,6 +77,8 @@ public final class CultivarServerConfig {
         WEED_CHANCE = b.comment("How often lucky weeds turn up: multiplies each weed's own spawn chance.",
                         "At 1, a field of 30 crops finds one about every 4 in-game days.")
                 .defineInRange("weedChance", 1.0, 0.0, 1000.0);
+        WEED_TRELLIS_SPEED = b.comment("How fast a lucky weed grows on a trellis of its own, next to one growing beside a crop.")
+                .defineInRange("weedTrellisSpeed", 0.33, 0.0, 1.0);
         WATER_SHIFTS_HUMIDITY = b.comment("Water beside a soil block makes it one humidity step wetter, and a lit heat source beside or under it",
                         "(#cultivar:soil_heaters) one step drier; a Bell Cloche adds one more wet step. Steps add up.",
                         "With no water or heat, dry farmland reads one step drier.")
@@ -88,13 +93,15 @@ public final class CultivarServerConfig {
         REQUIRE_ASSAY = b.comment("Seed item tooltips hide stats until the seed is assayed (Assayer).",
                         "Goggles always read crops in the field.")
                 .define("requireAssay", true);
-        HAND_HARVEST_SEEDS = b.comment("Right-click harvesting by hand (or with a Seed Satchel) also gives one seed of that plant.",
-                        "A Seed Satchel in either hand takes the seed. Off: hands give no seeds, and a satchel uses the chance below.")
+        HAND_HARVEST_SEEDS = b.comment("Harvesting by hand (or with a Seed Satchel) also gives seeds of that plant. A Seed Satchel in either hand takes them.",
+                        "Off: hands give no spare seeds, and a satchel rolls like a machine.")
                 .define("handHarvestSeeds", true);
-        SATCHEL_SEED_BASE = b.comment("A Deployer harvesting with the Seed Satchel: base chance of a seed.",
-                        "Chance = base + perVigour * Vigor. Harvesters and shears never give seeds.")
-                .defineInRange("satchelSeedBase", 0.25, 0.0, 1.0);
-        SATCHEL_SEED_PER_VIGOUR = b.defineInRange("satchelSeedPerVigour", 0.05, 0.0, 1.0);
+        SEED_CHANCE = b.comment("Chance that each seed roll gives a seed at Strength 3 (default: vanilla wheat's). It rises evenly to 100% at Strength 10.")
+                .defineInRange("seedChance", 0.5714, 0.0, 1.0);
+        HAND_SEED_ROLLS = b.comment("Seed rolls per harvest by hand. Vanilla wheat makes 3.")
+                .defineInRange("handSeedRolls", 3, 0, 64);
+        MACHINE_SEED_ROLLS = b.comment("Seed rolls per harvest by a Deployer with a Seed Satchel, or by a Planter Bed. Harvesters and shears never give seeds.")
+                .defineInRange("machineSeedRolls", 1, 0, 64);
         REVEAL_ALL_MUTATIONS = b.comment("Show every cross in JEI and the Ledger, known or not (creative or guide-style packs).",
                         "Off: a cross appears once its child is in the player's knowledge (read from a Botanical Ledger).")
                 .define("revealAllMutations", false);
@@ -184,6 +191,9 @@ public final class CultivarServerConfig {
                 .defineInRange("stressImpact", 3.0, 0.0, 64.0);
         BED_CYCLE = b.comment("Ticks between a Planter Bed's work cycles (plant, harvest, water, fertilize) at 32 RPM; faster spins work faster.")
                 .defineInRange("cycle", 40, 1, 200);
+        BED_BREED_SPEED_CURVE = b.comment("How much speed above 32 RPM helps a plot in Breed mode: work speed = (RPM / 32) ^ this.",
+                        "1 = in full, as in the other modes; 0.5 = 256 RPM breeds about 2.8 times as fast as 32 RPM; 0 = not at all.")
+                .defineInRange("breedSpeedCurve", 0.5, 0.0, 1.0);
         BED_TICKS_PER_MB = b.comment("Ticks a bed runs per mB of water (4000 mB tank). Water gives extra growth and +1 humidity.")
                 .defineInRange("ticksPerMillibucket", 8, 1, 1200);
         BED_GROWTH_ODDS = b.comment("With water, each cycle gives the crop an extra growth tick with chance 1 in N (default ~4x vanilla).")

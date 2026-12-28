@@ -165,7 +165,7 @@ Vanilla soil defaults (1.21 datagen): farmland WET/SLIGHTLY_ACIDIC/HIGH ×1.0; s
 3. **Combining, per gene:** pick one random allele from each parent.
    - **Species gene:** look up all mutations whose parents match the allele pair. Each mutation's conditions return `FORCE < PASS < FORBID` (sorted best-first). FORBID entries are dropped, the best tier wins (ties shuffled), then roll `chance`. FORCE skips the roll. The result is `(child, random parent allele)`. On failure the pair is just the two picked alleles.
    - **Stat genes:** each allele independently: if `rand(max) < parentMutativity`, apply a delta; the delta is +1 if `rand(max) < ⌊(max + mutativity) / 2⌋`, else −1.
-     *Cog & Cultivar (rebalanced 2026-11-10, see `tools/data/sim_breeding.py`):* each parent joins a cross with chance 0.5 + 0.05 × Vigour (55 % → 100 %). An inherited allele drifts with chance 0.25 + 0.02 × Vigour (27 % → 45 %), upward with chance 0.75 − 0.05 × (allele − 1) + 0.02 × (Vigour − 1), clamped 20–90 %: low stats climb easily, the last steps to 10 are the hard ones. AgriCraft's linear v/max made fresh seeds cross ~1 % of the time and Vigour-10 lines climb every generation; this flattens both ends. On one frame a fresh pair crosses about every 7 min, all stats reach 5 in ~13 h and 10 in ~24 h (4 frames: ~6 h / ~11 h).
+     *Cog & Cultivar (rebalanced 2026-11-10, see `tools/data/sim_breeding.py`):* each parent joins a cross with chance 0.5 + 0.05 × Vigour (55 % → 100 %). An inherited allele drifts with chance 0.3 + 0.02 × Vigour (32 % → 50 %), upward with chance 0.75 − 0.04 × (allele − 1) + 0.02 × (Vigour − 1), clamped 20–90 %: low stats climb easily, the last steps to 10 are the hard ones. AgriCraft's linear v/max made fresh seeds cross ~1 % of the time and Vigour-10 lines climb every generation; this flattens both ends. On one frame a fresh pair crosses about every 7 min, all stats reach 5 in ~13 h and 10 in ~21 h (4 frames: ~6 h / ~10 h).
 4. **Fertilizer on a cross crop** can trigger a cross tick (config).
 5. The engine is swappable (selector, cloner and combiner are lambdas), which is good for an API.
 
@@ -202,7 +202,7 @@ Parents that can't grow in the child's habitat (e.g. potatoes in the dark) are b
 
 > **Now: lucky weeds.** The behaviour below is history. Weeds are rare finds (0.0005 per random tick) on trellises and field
 > crops alike. They never harm the crop, ripen beside it and are picked with a right-click. The Transplanting Spade moves one
-> to an empty trellis of its own, where it regrows after every picking. Weedbane keeps new ones off a 3x3.
+> to an empty trellis of its own, where it slowly regrows after every picking (`weedTrellisSpeed`, a third of the usual speed). Weedbane keeps new ones off a 3x3.
 
 **Does:** Untended crops (and empty sticks) grow weeds that can regress or kill plants and spread.
 
