@@ -93,6 +93,14 @@ public final class PlantCore {
     private boolean assayed;
     /** Visible stats known from the plant's family; only an Assayer reads the hidden ones. */
     private boolean seen;
+    /** Stages of this growth that came from fertilizer or a Trial Bed: they add no metals or gems (see {@link #naturalShare}). */
+    private int forced;
+    /** Ticking on borrowed time (see {@link #hurry}). */
+    private boolean hurried;
+    /** The sprinkler whose water counts as this plant's own growth, and when it last did. Not saved. */
+    @Nullable
+    private BlockPos waterer;
+    private long wateredAt;
     @Nullable
     private Holder<Weed> weed;
     private int weedStage;
@@ -167,6 +175,7 @@ public final class PlantCore {
         genome = newGenome;
         assayed = newGenome != null && known;
         seen = false;
+        forced = 0;
         stage = newGenome == null ? 0 : Math.max(0, Math.min(atStage, newGenome.species().value().matureStage()));
         host.changed();
     }
@@ -174,6 +183,7 @@ public final class PlantCore {
     public void setStage(int newStage) {
         if (genome != null && newStage != stage) {
             stage = Math.max(0, Math.min(newStage, species().matureStage()));
+            forced = Math.min(forced, stage);
             host.changed();
         }
     }
@@ -183,12 +193,12 @@ public final class PlantCore {
         if (genome == null) {
             return Optional.empty();
         }
-        Uprooted out = new Uprooted(genome, stage, assayed, isSeen());
+        Uprooted out = new Uprooted(genome, stage, assayed, isSeen(), forced);
         set(null, 0, false);
         return Optional.of(out);
     }
 
-    public record Uprooted(Genome genome, int stage, boolean assayed, boolean seen) {}
+    public record Uprooted(Genome genome, int stage, boolean assayed, boolean seen, int forced) {}
 
     /** A seed of this plant: assayed when the plant's genome is known (it's the same genome). */
     public ItemStack seedStack() {
@@ -266,6 +276,7 @@ public final class PlantCore {
             }
             case FERTILE -> {
                 if (hasRoomToGrow() && random.nextDouble() < growthChance()) {
+                    forced += ideal || hurried ? 1 : 0;
                     setStage(stage + 1);
                 }
             }
@@ -389,7 +400,7 @@ public final class PlantCore {
 
     /** One random tick of weeds: rarely a new one takes root; one already here grows, and sparkles once ripe. */
     public void tickWeeds(ServerLevel level, RandomSource random, InfluenceEffects influence) {
-        if (!CultivarServerConfig.WEEDS_ENABLED.get()) {
+        if (hurried || !CultivarServerConfig.WEEDS_ENABLED.get()) {
             return;
         }
         BlockPos root = host.rootPos();
@@ -446,6 +457,7 @@ public final class PlantCore {
         if (target == stage) {
             return false;
         }
+        forced += target - stage;
         setStage(target);
         return true;
     }
@@ -489,14 +501,66 @@ public final class PlantCore {
         }
         int rolls = GrowthMath.harvestRolls(stat(CoreModule.GAIN.getKey()));
         for (int i = 0; i < rolls; i++) {
-            roll(species().products(), drops, random);
+            roll(species().products(), drops, random, naturalShare());
         }
+    }
+
+    /** Products that only natural growth yields: metals and gems. */
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> NATURAL_ONLY = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ITEM, com.kragnoth.cultivar.Cultivar.id("natural_growth_only"));
+
+    /**
+     * How much of its metals and gems the next harvest gives: the share of this growth that was the plant's own. Fertilizer
+     * hurries breeding, seeds and every other crop, but would otherwise turn a maxed ore bloom into diamonds by the click.
+     */
+    public double naturalShare() {
+        if (genome == null || forced <= 0 || CultivarServerConfig.SPEC.isLoaded() && CultivarServerConfig.FERTILIZED_ORES.get()) {
+            return 1;
+        }
+        return 1 - Math.min(1.0, forced / (double) Math.max(1, species().matureStage()));
+    }
+
+    /** Runs {@code tick} as extra growth: it counts like fertilizer for metals and gems, and lucky weeds sit it out. */
+    public void hurry(Runnable tick) {
+        hurried = true;
+        try {
+            tick.run();
+        } finally {
+            hurried = false;
+        }
+    }
+
+    /** True for the first sprinkler to water this plant, for as long as it keeps coming; any others only {@link #hurry} it. */
+    public boolean isMainSprinkler(BlockPos sprinkler, long now) {
+        if (waterer != null && !waterer.equals(sprinkler) && now - wateredAt < 2400) {
+            return false;
+        }
+        waterer = sprinkler.immutable();
+        wateredAt = now;
+        return true;
+    }
+
+    /** Carries {@link #naturalShare}'s count over when a plant is moved. */
+    public void setForced(int stages) {
+        int next = genome == null ? 0 : Math.max(0, Math.min(stages, stage));
+        if (forced != next) {
+            forced = next;
+            host.changed();
+        }
+    }
+
+    public int forced() {
+        return forced;
     }
 
     /** Rolls a product list once (clip and rake products use this too). */
     public static void roll(List<Product> products, Consumer<ItemStack> drops, RandomSource random) {
+        roll(products, drops, random, 1);
+    }
+
+    private static void roll(List<Product> products, Consumer<ItemStack> drops, RandomSource random, double natural) {
         for (Product product : products) {
-            if (random.nextFloat() < product.chance()) {
+            if (random.nextFloat() < product.chance() * (natural < 1 && product.item().is(NATURAL_ONLY) ? natural : 1)) {
                 int count = product.min() + random.nextInt(Math.max(1, product.max() - product.min() + 1));
                 if (count > 0) {
                     drops.accept(new ItemStack(product.item(), count));
@@ -573,6 +637,9 @@ public final class PlantCore {
         if (isSeen()) {
             tag.putBoolean("seen", true);
         }
+        if (forced > 0) {
+            tag.putInt("forced", forced);
+        }
         tag.storeNullable("genome", Genome.CODEC, genome);
         if (weed != null) {
             tag.store("weed", RegistryFixedCodec.create(CultivarRegistries.WEED), weed);
@@ -589,6 +656,7 @@ public final class PlantCore {
         stage = genome == null ? 0 : Math.min(tag.getIntOr("stage", 0), genome.species().value().matureStage());
         assayed = genome != null && tag.getBooleanOr("assayed", false);
         seen = genome != null && tag.getBooleanOr("seen", false);
+        forced = genome == null ? 0 : tag.getIntOr("forced", 0);
         weed = tag.read("weed", RegistryFixedCodec.create(CultivarRegistries.WEED)).orElse(null);
         weedStage = weed == null ? 0 : tag.getIntOr("weed_stage", 0);
         warded = tag.getBooleanOr("weedbane", false);

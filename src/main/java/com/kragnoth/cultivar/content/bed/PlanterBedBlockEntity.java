@@ -317,7 +317,8 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
         if (crop.isCross()) {
             breeding = true;
             if (watered && random.nextInt(Math.max(1, CultivarServerConfig.BED_GROWTH_ODDS.get() / 5)) == 0) {
-                trellis.randomTick(server, above, random); // breeding attempt
+                BlockState frame = trellis;
+                crop.plant().hurry(() -> frame.randomTick(server, above, random)); // breeding attempt
             }
             spendFertilizer(server, crop, random, above);
             return;
@@ -332,11 +333,15 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                 } else {
                     output(server, above, child);
                 }
+                int spare = crop.trellises() - 1;
                 crop.uproot();
                 if (frameSpot) {
                     server.setBlock(above, server.getBlockState(above).setValue(TrellisBlock.CROSS, true), Block.UPDATE_ALL);
                 } else {
                     breeding = false; // not a breeding square (any more): leave a plain trellis to grow on
+                    if (spare > 0) {
+                        restock(server, above, new ItemStack(trellis.getBlock(), spare), TRELLIS);
+                    }
                 }
                 return;
             }
@@ -560,11 +565,11 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             restock(server, above, new ItemStack(state.getValue(TrellisBlock.CLOCHE_TYPE).item()), CLOCHE);
             return;
         }
+        int trellises = server.getBlockEntity(above) instanceof CropBlockEntity base ? base.trellises() : state.getValue(TrellisBlock.CROSS) ? 2 : 1;
         if (server.getBlockEntity(above) instanceof CropBlockEntity crop && crop.hasPlant()) {
             offerSeed(crop.seedStack());
             crop.uproot();
         }
-        int trellises = state.getValue(TrellisBlock.CROSS) ? 2 : 1;
         server.setBlock(above, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         restock(server, above, new ItemStack(state.getBlock(), trellises), TRELLIS);
         breeding = false;
@@ -753,6 +758,12 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
     }
 
     // ---------------------------------------------------------------- persistence / sync
+
+    @Override
+    public void invalidate() {
+        tracker.forget();
+        super.invalidate();
+    }
 
     @Override
     public void destroy() {

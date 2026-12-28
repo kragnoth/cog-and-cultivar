@@ -122,6 +122,11 @@ item's effect and counts soils it can bring into range on each plant's Growing p
   dry farmland reads one step drier. Mud is flooded; coarse dirt is dry.
 - **Resource crops** are ordinary plants: copy one of `data/cultivar/cultivar/plant/ferrous_bloom.json`, point its product
   at your metal's crushed ore (or nugget) and add a mutation. Give it a `chance` below 1 to keep yields modest.
+- **Metals and gems need natural growth:** products in the item tag `#cultivar:natural_growth_only` (diamonds, emeralds,
+  ingots, nuggets, raw and crushed ores) drop only for the share of a growth the plant did itself. Stages from bone meal,
+  seed meal, a Trial Bed, a cutting's head start, or a second sprinkler on the same crop don't count. Breeding, seeds and
+  every other product stay as fast as you can make them. Add your own valuable products to the tag, or set
+  `growth.fertilizedOres = true` to switch the rule off.
 - **Knowledge** belongs to each player and is filled from Botanical Ledgers. JEI's Crossbreeding category
   shows a cross once the player knows both parents (`genetics.showReachableCrosses`; off = the child too). Op commands, handy for testing or quest rewards:
   `/cultivar knowledge grant <players> all|<plant>`, `/cultivar knowledge revoke <players> all|<plant>`,

@@ -57,6 +57,7 @@ public final class CultivarServerConfig {
     public static final ModConfigSpec.BooleanValue REQUIRE_ASSAY;
     public static final ModConfigSpec.BooleanValue REVEAL_ALL_MUTATIONS;
     public static final ModConfigSpec.BooleanValue SHOW_REACHABLE_CROSSES;
+    public static final ModConfigSpec.BooleanValue FERTILIZED_ORES;
     public static final ModConfigSpec.BooleanValue HAND_HARVEST_SEEDS;
     public static final ModConfigSpec.BooleanValue FRAME_WAITS;
     public static final ModConfigSpec.BooleanValue TAKE_SEEDLINGS;
@@ -90,6 +91,9 @@ public final class CultivarServerConfig {
                         "(#cultivar:soil_heaters) one step drier; a Bell Cloche adds one more wet step. Steps add up.",
                         "With no water or heat, dry farmland reads one step drier.")
                 .define("waterShiftsHumidity", true);
+        FERTILIZED_ORES = b.comment("Whether growth from bone meal, seed meal or a Trial Bed also yields metals and gems (#cultivar:natural_growth_only).",
+                        "Off: those come only from the part of a growth the plant did itself. Seeds, breeding and other products are never affected.")
+                .define("fertilizedOres", false);
         b.pop();
 
         b.push("genetics");

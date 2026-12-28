@@ -46,7 +46,7 @@ public class SeedVaultBlockEntity extends BlockEntity implements com.simibubi.cr
     private int clientSpecies;
     private boolean syncQueued;
     /** Game time of the last hand insert, for "click again to put in everything". */
-    long lastInsert = Long.MIN_VALUE;
+    long lastInsert = -1000;
     /** Cleared when a creative player breaks an empty vault, or once it has dropped. */
     boolean dropSelf = true;
 

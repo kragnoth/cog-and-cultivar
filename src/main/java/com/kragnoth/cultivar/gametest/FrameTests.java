@@ -277,4 +277,153 @@ public final class FrameTests {
     private static com.kragnoth.cultivar.content.tools.SeedSatchelItem.Entry entry(Genome genome, boolean assayed) {
         return new com.kragnoth.cultivar.content.tools.SeedSatchelItem.Entry(genome, 2, assayed);
     }
+
+    /** Fertilizer and Trial Beds hurry an ore bloom's seeds and breeding, not its diamonds, even if it is moved. Other crops give all. */
+    @CultivarTest
+    public static void gemsNeedNaturalGrowth(GameTestHelper h) {
+        CropBlockEntity crop = trellis(h, FRAME, false);
+        Genome briar = level(h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).getOrThrow(ResourceKey.create(CultivarRegistries.PLANT, com.kragnoth.cultivar.Cultivar.id("diamond_briar"))), 10);
+        var bone = com.kragnoth.cultivar.content.core.lookup.FertilizerLookup.forItem(h.getLevel(), new ItemStack(net.minecraft.world.item.Items.BONE_MEAL)).orElseThrow();
+        int[] got = new int[4]; // diamonds: fertilized, moved, trial bed, natural
+        int[] meal = new int[1];
+        for (int i = 0; i < 400; i++) {
+            for (int way = 0; way < 4; way++) {
+                int w = way;
+                crop.plant().set(briar, way == 3 ? 3 : 0, true);
+                for (int n = 0; n < 200 && way < 3 && !crop.isMature(); n++) {
+                    if (way == 2) {
+                        crop.plant().tickGrowth(h.getLevel().getRandom(), true);
+                    } else {
+                        crop.plant().fertilize(bone, true);
+                    }
+                }
+                h.assertTrue(crop.isMature(), "ripe");
+                if (way == 1) {
+                    var held = crop.uproot().orElseThrow();
+                    crop.plant(held.genome(), held.stage());
+                    crop.plant().setForced(held.forced());
+                }
+                crop.harvest(s -> {
+                    if (s.is(net.minecraft.world.item.Items.DIAMOND)) {
+                        got[w] += s.getCount();
+                    } else if (w == 0) {
+                        meal[0] += s.getCount();
+                    }
+                });
+            }
+        }
+        h.assertTrue(got[0] == 0 && got[1] == 0 && got[2] == 0, "no diamonds from forced growth: " + java.util.Arrays.toString(got));
+        h.assertTrue(got[3] > 20 && got[3] < 90, "about 48 from 400 natural harvests: " + got[3]);
+        h.assertTrue(meal[0] == 1600, "everything else as usual: " + meal[0]);
+        crop.plant().set(briar, 1, true); // one stage by itself, two by bone meal
+        crop.plant().fertilize(bone, true);
+        h.assertTrue(crop.isMature() && Math.abs(crop.plant().naturalShare() - 1 / 3.0) < 1e-6, "a third: " + crop.plant().naturalShare());
+        crop.harvest(s -> {});
+        h.assertTrue(crop.plant().naturalShare() == 1, "the next growth starts clean");
+        h.succeed();
+    }
+
+    /** Bone meal on a frame with nothing to try is not used up. */
+    @CultivarTest
+    public static void framesDontWasteBoneMeal(GameTestHelper h) {
+        CropBlockEntity frame = trellis(h, FRAME, true);
+        var bone = com.kragnoth.cultivar.content.core.lookup.FertilizerLookup.forItem(h.getLevel(), new ItemStack(net.minecraft.world.item.Items.BONE_MEAL)).orElseThrow();
+        h.assertTrue(!frame.fertilize(h.getLevel(), h.getLevel().getRandom(), bone), "no parents: kept");
+        parent(h, FRAME.west(), "wheat", true);
+        CropBlockEntity potato = parent(h, FRAME.east(), "potato", false);
+        h.assertTrue(!frame.fertilize(h.getLevel(), h.getLevel().getRandom(), bone), "waiting for the potato: kept");
+        potato.plant().setStage(7);
+        h.assertTrue(frame.fertilize(h.getLevel(), h.getLevel().getRandom(), bone), "both ripe: one attempt, one bone meal");
+        h.succeed();
+    }
+
+    /** Right-clicking with a Seed Satchel on a slot that takes nothing, or gives nothing up, neither loses nor copies seeds. */
+    @CultivarTest
+    public static void satchelRespectsSlots(GameTestHelper h) {
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack satchel = new ItemStack(ToolsModule.SEED_SATCHEL.get());
+        ItemStack seeds = com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(level(plant(h, "wheat"), 5), true).copyWithCount(5);
+        com.kragnoth.cultivar.content.tools.SeedSatchelItem.insert(satchel, seeds);
+        var box = new net.minecraft.world.SimpleContainer(2);
+        var closed = new net.minecraft.world.inventory.Slot(box, 0, 0, 0) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+
+            @Override
+            public boolean mayPickup(Player who) {
+                return false;
+            }
+        };
+        var right = net.minecraft.world.inventory.ClickAction.SECONDARY;
+        satchel.overrideStackedOnOther(closed, right, player);
+        h.assertTrue(satchel.get(ToolsModule.SATCHEL_CONTENTS.get()).total() == 5, "no seed lost to a slot that takes none");
+        box.setItem(0, seeds.copy());
+        satchel.overrideStackedOnOther(closed, right, player);
+        h.assertTrue(satchel.get(ToolsModule.SATCHEL_CONTENTS.get()).total() == 5 && box.getItem(0).getCount() == 5, "no seed copied from a locked slot");
+        var open = new net.minecraft.world.inventory.Slot(box, 1, 0, 0);
+        box.setItem(1, seeds.copy());
+        satchel.overrideStackedOnOther(open, right, player);
+        h.assertTrue(satchel.get(ToolsModule.SATCHEL_CONTENTS.get()).total() == 10 && box.getItem(1).isEmpty(), "an ordinary slot still empties into it");
+        h.succeed();
+    }
+
+    /** Overlapping sprinklers all speed a plant up, but only one of them grows metals and gems. Cuttings' head start doesn't either. */
+    @CultivarTest
+    public static void onlyOneSprinklerGrowsGems(GameTestHelper h) {
+        CropBlockEntity crop = trellis(h, FRAME, false);
+        Genome briar = level(h.getLevel().registryAccess().lookupOrThrow(CultivarRegistries.PLANT).getOrThrow(ResourceKey.create(CultivarRegistries.PLANT,
+                com.kragnoth.cultivar.Cultivar.id("diamond_briar"))), 10);
+        var level = h.getLevel();
+        BlockPos one = h.absolutePos(FRAME.above(3)), two = one.east();
+        double[] share = new double[2];
+        for (int extra = 0; extra < 2; extra++) {
+            for (int i = 0; i < 40; i++) {
+                crop.plant().set(briar, 0, true);
+                for (int n = 0; n < 4000 && !crop.isMature(); n++) {
+                    if (extra == 0 || n % 10 == 0) {
+                        h.assertTrue(crop.plant().isMainSprinkler(one, level.getGameTime()), "the first keeps its place");
+                        crop.randomTick(level, level.getRandom());
+                    } else {
+                        h.assertTrue(!crop.plant().isMainSprinkler(two, level.getGameTime()), "the second is extra");
+                        crop.plant().hurry(() -> crop.randomTick(level, level.getRandom()));
+                    }
+                }
+                h.assertTrue(crop.isMature(), "both grow it: " + crop.stage());
+                share[extra] += crop.plant().naturalShare() / 40;
+            }
+        }
+        h.assertTrue(share[0] > 0.999 && share[1] < 0.5, "one gives all, nine extra give little: " + share[0] + ", " + share[1]);
+        h.assertTrue(crop.plant().isMainSprinkler(two, level.getGameTime() + 5000), "another takes over once the first stops");
+
+        crop.uproot();
+        ItemStack cutting = com.kragnoth.cultivar.content.tools.CuttingItem.of(briar);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, cutting);
+        BlockPos at = h.absolutePos(FRAME);
+        cutting.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(at), Direction.NORTH, at, false)));
+        h.assertTrue(crop.hasPlant() && crop.stage() == 1 && crop.plant().forced() == 1, "a cutting starts at stage 1, not by growing");
+        h.succeed();
+    }
+
+    /** A Trial Bed clearing away a plant someone set on it drops its seed; its own stock it just clears. */
+    @CultivarTest
+    public static void trialBedsGiveBackYourPlant(GameTestHelper h) {
+        BlockPos bed = new BlockPos(2, 1, 2);
+        if (((h.absolutePos(bed).getX() + h.absolutePos(bed).getZ()) & 1) == 0) {
+            bed = bed.east(); // a frame square, which clears at once
+        }
+        h.setBlock(bed, com.kragnoth.cultivar.content.trial.TrialModule.TRIAL_BED.get());
+        h.setBlock(bed.above(), CropModule.TIMBER_TRELLIS.get());
+        CropBlockEntity crop = h.getBlockEntity(bed.above(), CropBlockEntity.class);
+        Genome mine = level(plant(h, "wheat"), 10);
+        crop.plant(mine);
+        var machine = h.getBlockEntity(bed, com.kragnoth.cultivar.content.trial.TrialBedBlockEntity.class);
+        machine.work(h.getLevel(), h.getLevel().getRandom());
+        h.assertTrue(!crop.hasPlant(), "cleared for the trial");
+        var drops = h.getEntities(net.minecraft.world.entity.EntityType.ITEM, bed.above(), 2);
+        h.assertTrue(drops.size() == 1 && mine.equals(drops.getFirst().getItem().get(CoreModule.GENOME.get())), "its seed dropped: " + drops.size());
+        h.succeed();
+    }
 }

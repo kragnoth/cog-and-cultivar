@@ -317,8 +317,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
             if (!fertilizer.triggersMutation() || plant.hasPlant()) {
                 return false;
             }
-            tickBreeding(level, random, influence());
-            return true;
+            return tickBreeding(level, random, influence()); // nothing ripe beside it, or waiting: keep the bone meal
         }
         return plant.fertilize(fertilizer, false);
     }
@@ -351,7 +350,9 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     public void plantedBy(net.minecraft.world.entity.player.@org.jspecify.annotations.Nullable Player player) {
         int start = com.kragnoth.cultivar.api.event.CropEvent.Planted.post(player, getBlockPos(), genome(), stage());
         if (start != stage()) {
+            int given = start - stage();
             plant.setStage(start);
+            plant.setForced(plant.forced() + given);
             clampToSpace();
         }
     }
@@ -396,10 +397,10 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     /** Lifts the living plant out (genome + stage), leaving an empty trellis. Weeds stay behind. */
     public Optional<Uprooted> uproot() {
         seedling = false;
-        return plant.uproot().map(u -> new Uprooted(u.genome(), u.stage(), u.assayed(), u.seen()));
+        return plant.uproot().map(u -> new Uprooted(u.genome(), u.stage(), u.assayed(), u.seen(), u.forced()));
     }
 
-    public record Uprooted(Genome genome, int stage, boolean assayed, boolean seen) {}
+    public record Uprooted(Genome genome, int stage, boolean assayed, boolean seen, int forced) {}
 
     /** Harvests a mature plant: product rolls by gain, then back to the after-harvest stage. */
     public boolean harvest(Consumer<ItemStack> drops) {
@@ -408,8 +409,13 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
     }
 
     /** Trellises this block is made of: a grafting frame took two, and still holds both until its plant is first harvested. */
-    int trellises() {
+    public int trellises() {
         return isCross() || seedling && plant.hasPlant() ? 2 : 1;
+    }
+
+    /** Whether the plant sprouted here on a grafting frame and hasn't been harvested since. */
+    public boolean sproutedHere() {
+        return seedling && plant.hasPlant();
     }
 
     /** Whether the plant sprouted on a grafting frame, hasn't been harvested and can be taken off it (see {@link #takeSeedling}). */
@@ -543,8 +549,8 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
                 && plant.response(onIdealHost()) == com.kragnoth.cultivar.api.condition.GrowthResponse.FERTILE;
     }
 
-    /** One breeding attempt on a grafting frame. Called by the breeding phase and by fertilizer. */
-    public void tickBreeding(ServerLevel level, RandomSource random, InfluenceEffects fx) {
+    /** One breeding attempt on a grafting frame, by the breeding phase or fertilizer. False if there was nothing to try. */
+    public boolean tickBreeding(ServerLevel level, RandomSource random, InfluenceEffects fx) {
         List<Genome> parents = new ArrayList<>(4);
         List<Genome> known = new ArrayList<>(4);
         List<CropBlockEntity> growing = new ArrayList<>(4);
@@ -562,7 +568,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
             }
         }
         if (parents.isEmpty() || waitsForAnother(parents, growing)) {
-            return;
+            return false;
         }
         List<Mutation> mutations = level.registryAccess().lookupOrThrow(CultivarRegistries.MUTATION).stream().toList();
         GrowthContext ctx = growthContext(soil());
@@ -590,6 +596,7 @@ public class CropBlockEntity extends BlockEntity implements IHaveGoggleInformati
                                 net.minecraft.sounds.SoundSource.BLOCKS, 0.7f, 1f);
                     }
                 });
+        return true;
     }
 
     private TrellisTier tier() {

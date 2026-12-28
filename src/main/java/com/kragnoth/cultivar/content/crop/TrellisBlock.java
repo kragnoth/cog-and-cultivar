@@ -278,6 +278,10 @@ public class TrellisBlock extends BaseEntityBlock implements com.kragnoth.cultiv
         }
         // Planting.
         Optional<Genome> genome = genomeFor(stack, level);
+        if (genome.isPresent() && crop.hasPlant() && !crop.isMature() && !crop.isSeedling() && crop.genome().species().equals(genome.get().species())
+                && com.kragnoth.cultivar.core.config.CultivarServerConfig.SWAP_BETTER.get() && !level.isClientSide()) {
+            player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("cultivar.swap.not_better").withStyle(net.minecraft.ChatFormatting.YELLOW));
+        }
         if (genome.isPresent() && !state.getValue(CROSS) && !crop.hasPlant()) {
             if (!level.isClientSide() && crop.plant(genome.get(), stack)) {
                 crop.plantedBy(player);

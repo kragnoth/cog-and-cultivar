@@ -383,6 +383,12 @@ public class AssayingEngineBlockEntity extends KineticBlockEntity {
     }
 
     @Override
+    public void invalidate() {
+        unit.forget();
+        super.invalidate();
+    }
+
+    @Override
     public void destroy() {
         dropContents();
         super.destroy();

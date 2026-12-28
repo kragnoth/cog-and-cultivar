@@ -349,13 +349,19 @@ public class SeedSatchelItem extends Item {
         }
         ItemStack other = slot.getItem();
         if (other.isEmpty()) {
-            takeOne(satchel).ifPresent(slot::safeInsert);
+            takeOne(satchel).ifPresent(seed -> {
+                ItemStack rest = slot.safeInsert(seed);
+                if (!rest.isEmpty()) {
+                    insert(satchel, rest); // the slot takes no seeds
+                }
+            });
             return true;
         }
         if (other.has(CoreModule.GENOME.get())) {
-            int moved = insert(satchel, other);
-            if (moved > 0) {
-                slot.safeTake(moved, moved, player);
+            int fits = insert(satchel.copy(), other);
+            ItemStack taken = fits > 0 ? slot.safeTake(fits, fits, player) : ItemStack.EMPTY; // some slots don't let go
+            if (!taken.isEmpty()) {
+                insert(satchel, taken);
                 player.playSound(SoundEvents.BUNDLE_INSERT, 0.8f, 1f);
             }
             return true;

@@ -255,6 +255,9 @@ public final class CropInfo {
             }
             out.add(line.withStyle(ChatFormatting.GRAY));
         }
+        if (plant.naturalShare() < 1 && yields.stream().anyMatch(y -> y.product().item().is(PlantCore.NATURAL_ONLY))) {
+            out.add(Component.translatable("cultivar.yield.forced", Math.round(plant.naturalShare() * 100)).withStyle(ChatFormatting.YELLOW));
+        }
     }
 
     /** Vague odds for an unassayed plant: reliable, usually, sometimes, rarely, very_rarely. */

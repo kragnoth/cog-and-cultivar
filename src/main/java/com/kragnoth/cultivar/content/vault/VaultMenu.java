@@ -39,7 +39,10 @@ public class VaultMenu extends AbstractContainerMenu {
             ItemStack s = getItem(0);
             SeedVaultBlockEntity v = player == null || player.level().isClientSide() ? null : vault();
             if (!s.isEmpty() && v != null) {
-                setItem(0, v.storage.insert(s, false));
+                ItemStack rest = v.storage.insert(s, false);
+                if (rest != s) { // a full vault hands the stack straight back: setting it again would never end
+                    setItem(0, rest);
+                }
             }
         }
 

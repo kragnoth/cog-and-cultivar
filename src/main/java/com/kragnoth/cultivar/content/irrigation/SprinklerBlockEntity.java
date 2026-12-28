@@ -93,11 +93,11 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
             if (!level.isLoaded(pos)) {
                 continue;
             }
-            water(level, pos, random, bonemealChance);
+            water(level, pos, random, bonemealChance, worldPosition);
         }
     }
 
-    private static void water(ServerLevel level, BlockPos pos, RandomSource random, double bonemealChance) {
+    private static void water(ServerLevel level, BlockPos pos, RandomSource random, double bonemealChance, BlockPos sprinkler) {
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || state.is(IGNORED)) {
             return;
@@ -109,7 +109,13 @@ public class SprinklerBlockEntity extends BlockEntity implements com.simibubi.cr
             return;
         }
         if (state.isRandomlyTicking() && isGrowable(state)) {
-            state.randomTick(level, pos, random);
+            BlockState growing = state;
+            var plant = com.kragnoth.cultivar.content.tools.WeedbaneItem.plantAt(level, pos);
+            if (plant.isPresent() && !plant.get().isMainSprinkler(sprinkler, level.getGameTime())) {
+                plant.get().hurry(() -> growing.randomTick(level, pos, random));
+            } else {
+                state.randomTick(level, pos, random);
+            }
             state = level.getBlockState(pos);
         }
         if (bonemealChance > 0 && random.nextDouble() < bonemealChance && state.getBlock() instanceof BonemealableBlock b) {
