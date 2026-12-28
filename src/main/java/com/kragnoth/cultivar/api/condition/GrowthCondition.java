@@ -42,16 +42,30 @@ public interface GrowthCondition {
                 : net.minecraft.network.chat.Component.translatableWithFallback("condition." + id.getNamespace() + "." + id.getPath(), id.getPath()));
     }
 
+    /** True for a preference: failing it slows the plant (server config {@code growth.wrongSoilSpeed}) but never stops it. */
+    default boolean onlySlows() {
+        return false;
+    }
+
+    /** How a player can meet this requirement ("Use watered farmland or mud"). Optional. */
+    default java.util.Optional<net.minecraft.network.chat.Component> howTo() {
+        return java.util.Optional.empty();
+    }
+
     /** What this spot currently has for this requirement ("4", "moist"), shown next to a failing one. Optional. */
     default java.util.Optional<net.minecraft.network.chat.Component> current(GrowthContext context) {
         return java.util.Optional.empty();
     }
 
-    /** Combined response of a list of conditions (worst wins; empty list is fertile). */
+    /** Combined response of a list of conditions (worst wins; empty list is fertile; preferences don't count). */
     static GrowthResponse testAll(Iterable<? extends GrowthCondition> conditions, GrowthContext context, int strength) {
         GrowthResponse result = GrowthResponse.FERTILE;
         for (GrowthCondition condition : conditions) {
-            result = GrowthResponse.worst(result, condition.test(context, strength));
+            GrowthResponse response = condition.test(context, strength);
+            if (response == GrowthResponse.INFERTILE && condition.onlySlows()) {
+                continue;
+            }
+            result = GrowthResponse.worst(result, response);
             if (result == GrowthResponse.KILL) {
                 break;
             }

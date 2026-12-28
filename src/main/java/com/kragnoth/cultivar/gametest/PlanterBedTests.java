@@ -170,9 +170,9 @@ public final class PlanterBedTests {
         h.succeed();
     }
 
-    /** A tended bed (default weedMultiplier 0) keeps its crop clean: no new blight, and blight that got in is cleared. */
+    /** No weed turns up in a bed (default weedMultiplier 0), but one moved there by hand lives on. */
     @GameTest(template = "empty")
-    public static void bedsKeepCropsFreeOfWeeds(GameTestHelper h) {
+    public static void weedsOnlyReachBedsByHand(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos bed = new BlockPos(1, 1, 1);
         h.setBlock(bed, PlanterBedModule.BED.get());
@@ -180,11 +180,15 @@ public final class PlanterBedTests {
         h.setBlock(bed.above(), CropModule.TIMBER_TRELLIS.get());
         var crop = (com.kragnoth.cultivar.content.crop.CropBlockEntity) h.getBlockEntity(bed.above());
         var weed = level.registryAccess().registryOrThrow(com.kragnoth.cultivar.api.CultivarRegistries.WEED).holders().findFirst().orElseThrow();
-        crop.setWeed(weed, 0);
-        for (int i = 0; i < 200; i++) {
-            crop.tickWeeds(level, level.random, com.kragnoth.cultivar.api.influence.InfluenceEffects.NONE);
+        for (int i = 0; i < 20000; i++) {
+            crop.tickWeeds(level, level.getRandom(), com.kragnoth.cultivar.api.influence.InfluenceEffects.NONE);
         }
-        h.assertTrue(crop.weed() == null, "the bed cleared the blight and none came back");
+        h.assertTrue(crop.weed() == null, "no weed turned up in the bed");
+        crop.setWeed(weed, 0);
+        for (int i = 0; i < 2000; i++) {
+            crop.tickWeeds(level, level.getRandom(), com.kragnoth.cultivar.api.influence.InfluenceEffects.NONE);
+        }
+        h.assertTrue(crop.weed() != null && crop.plant().hasRipeWeed(), "a weed moved there ripens");
         h.succeed();
     }
 
@@ -261,6 +265,39 @@ public final class PlanterBedTests {
         h.assertTrue(!h.getBlockState(frame.above()).getValue(TB), "Harvest takes the frame down to a plain trellis");
         h.assertTrue(bedA.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount()
                 + bedB.inventory.getStackInSlot(PlanterBedBlockEntity.TRELLIS).getCount() == 6, "and stocks the spare trellis");
+        h.succeed();
+    }
+
+    /** Two stocked species share the parent beds of a breeding plot, however many seeds of each there are. */
+    @GameTest(template = "empty")
+    public static void breedModeSpreadsSpecies(GameTestHelper h) {
+        var level = h.getLevel();
+        var potato = level.registryAccess().registryOrThrow(CultivarRegistries.PLANT)
+                .getHolderOrThrow(ResourceKey.create(CultivarRegistries.PLANT, ResourceLocation.withDefaultNamespace("potato")));
+        java.util.List<PlanterBedBlockEntity> beds = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(1, 1, 1, 4, 1, 1)) {
+            h.setBlock(p, PlanterBedModule.BED.get());
+            h.setBlock(p.above(), CropModule.TIMBER_TRELLIS.get());
+            beds.add(((PlanterBedBlockEntity) h.getBlockEntity(p.immutable())));
+            beds.getLast().setSoil(Blocks.FARMLAND.defaultBlockState());
+        }
+        var stock = beds.getFirst().inventory;
+        stock.setStackInSlot(PlanterBedBlockEntity.TRELLIS, new ItemStack(CropModule.TIMBER_TRELLIS.get(), 8));
+        stock.setStackInSlot(PlanterBedBlockEntity.SEEDS, com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(wheat(h, 5)).copyWithCount(16));
+        stock.setStackInSlot(PlanterBedBlockEntity.SEEDS + 1, com.kragnoth.cultivar.content.crop.CultivarSeedItem.of(
+                com.kragnoth.cultivar.api.genetics.Genome.base(potato)).copyWithCount(16));
+        beds.getFirst().setPlotMode(com.kragnoth.cultivar.content.bed.BedMode.BREED);
+        for (int i = 0; i < 4; i++) {
+            beds.forEach(bed -> bed.work(level, false));
+        }
+        java.util.Set<Object> growing = new java.util.HashSet<>();
+        for (BlockPos p : BlockPos.betweenClosed(1, 2, 1, 4, 2, 1)) {
+            if (((CropBlockEntity) h.getBlockEntity(p.immutable())).genome() != null
+                    && !h.getBlockState(p).getValue(com.kragnoth.cultivar.content.crop.TrellisBlock.CROSS)) {
+                growing.add(((CropBlockEntity) h.getBlockEntity(p.immutable())).genome().species());
+            }
+        }
+        h.assertTrue(growing.size() == 2, "the two parent beds grow one species each");
         h.succeed();
     }
 

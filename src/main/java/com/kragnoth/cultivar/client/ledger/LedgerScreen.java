@@ -150,7 +150,8 @@ public class LedgerScreen extends Screen {
         List<Component> from = new ArrayList<>();
         List<Component> leadsTo = new ArrayList<>();
         for (Mutation m : mutations) {
-            boolean allKnown = reveal || known(m.parentA()) && known(m.parentB()) && known(m.child());
+            boolean allKnown = reveal || known(m.parentA()) && known(m.parentB())
+                    && (known(m.child()) || com.kragnoth.cultivar.core.config.CultivarServerConfig.SHOW_REACHABLE_CROSSES.get());
             if (m.child().is(key)) {
                 from.add(allKnown ? name(m.parentA()).copy().append(" × ").append(name(m.parentB()))
                         .append(" (" + Math.round(m.chance() * 100) + "%)")

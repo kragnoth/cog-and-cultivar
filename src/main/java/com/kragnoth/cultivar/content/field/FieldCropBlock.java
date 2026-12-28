@@ -177,6 +177,9 @@ public class FieldCropBlock extends BaseEntityBlock implements PlantHolder, Bone
         if (stack.is(com.kragnoth.cultivar.content.crop.TrellisBlock.CROP_TOOLS)) {
             return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         }
+        if (crop.plant().clickWeed(level, crop.getBlockPos())) {
+            return ItemInteractionResult.SUCCESS;
+        }
         Optional<Fertilizer> fertilizer = FertilizerLookup.forItem(level, stack);
         if (fertilizer.isPresent()) {
             if (crop.isMature()) {
@@ -197,11 +200,18 @@ public class FieldCropBlock extends BaseEntityBlock implements PlantHolder, Bone
     /** Right-click a ripe plant: harvest by Gain and drop back to its after-harvest stage (replanted in place). */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(baseEntity(level, pos).orElse(null) instanceof FieldCropBlockEntity crop) || !crop.isMature()) {
+        if (!(baseEntity(level, pos).orElse(null) instanceof FieldCropBlockEntity crop)) {
             return InteractionResult.PASS;
         }
+        if (!crop.isMature()) {
+            return crop.plant().clickWeed(level, crop.getBlockPos()) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+        }
         if (!level.isClientSide()) {
-            harvestInPlace(level, pos, drop -> popResource(level, pos, drop));
+            com.kragnoth.cultivar.api.genetics.Genome genome = crop.genome();
+            List<ItemStack> drops = new ArrayList<>();
+            harvestInPlace(level, pos, drops::add);
+            com.kragnoth.cultivar.content.tools.SeedSatchelItem.handSeed(player, genome, crop.plant().isAssayed(), drops::add);
+            drops.forEach(drop -> popResource(level, pos, drop));
             level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
         }
         return InteractionResult.sidedSuccess(level.isClientSide());

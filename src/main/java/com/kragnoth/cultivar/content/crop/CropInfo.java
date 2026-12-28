@@ -38,13 +38,13 @@ public final class CropInfo {
     private CropInfo() {}
 
     /**
-     * What a readout needs about one planted spot. The trellis fills everything; a holder without weeds, stacking or
+     * What a readout needs about one planted spot. The trellis fills everything; a holder without stacking or
      * influences (a field crop) leaves those empty.
      */
     public record Subject(PlantCore plant, Level level, BlockPos pos, BlockState state, int segmentsMissing,
                           List<InfluenceLookup.Active> influences, @Nullable Holder<Weed> weed, int weedStage) {
         public static Subject simple(PlantCore plant, Level level, BlockPos pos, BlockState state) {
-            return new Subject(plant, level, pos, state, 0, List.of(), null, 0);
+            return new Subject(plant, level, pos, state, 0, List.of(), plant.weed(), plant.weedStage());
         }
     }
 
@@ -86,6 +86,9 @@ public final class CropInfo {
             out.add(statusLine(plant, status, s.segmentsMissing(), full));
             for (PlantStatus.Check check : full ? status.requirements() : status.failing()) {
                 requirementLine(check).ifPresent(out::add);
+                if (!check.met()) {
+                    howToLine(check.condition()).ifPresent(out::add);
+                }
             }
             if (plant.isHardy()) {
                 out.add(Component.translatableWithFallback("cultivar.info.hardy", "Hardy: grows on any soil").withStyle(ChatFormatting.GOLD));
@@ -139,10 +142,15 @@ public final class CropInfo {
         return out;
     }
 
-    private static Component weedLine(Holder<Weed> weed, int stage) {
+    public static MutableComponent weedName(Holder<Weed> weed) {
         ResourceLocation id = weed.unwrapKey().map(k -> k.location()).orElse(ResourceLocation.withDefaultNamespace("weed"));
-        return Component.translatableWithFallback("weed." + id.getNamespace() + "." + id.getPath(), id.getPath())
-                .append(" " + (stage + 1) + "/" + weed.value().stages()).withStyle(ChatFormatting.RED);
+        return Component.translatableWithFallback("weed." + id.getNamespace() + "." + id.getPath(), id.getPath());
+    }
+
+    private static Component weedLine(Holder<Weed> weed, int stage) {
+        boolean ripe = stage >= weed.value().stages() - 1;
+        return Component.translatable(ripe ? "cultivar.weed.ripe" : "cultivar.weed.growing", weedName(weed), stage + 1, weed.value().stages())
+                .withStyle(weed.value().lethal() ? ChatFormatting.RED : ChatFormatting.LIGHT_PURPLE);
     }
 
     // ---------------------------------------------------------------- status
@@ -153,7 +161,7 @@ public final class CropInfo {
         if (kind == PlantStatus.Kind.NO_ROOM && segmentsMissing > 0) {
             return Component.translatable("cultivar.info.needs_segments", segmentsMissing).withStyle(ChatFormatting.YELLOW);
         }
-        String key = "cultivar.status." + kind.name().toLowerCase(Locale.ROOT);
+        String key = "cultivar.status." + (status.isSlow() ? "slow" : kind.name().toLowerCase(Locale.ROOT));
         ChatFormatting colour = switch (kind) {
             case RIPE, GROWING -> ChatFormatting.GREEN;
             case STALLED, NO_ROOM -> ChatFormatting.YELLOW;
@@ -175,10 +183,15 @@ public final class CropInfo {
                 return Component.literal("  \u2714 ").append(what).withStyle(ChatFormatting.DARK_GRAY);
             }
             ChatFormatting colour = check.response() == GrowthResponse.INFERTILE ? ChatFormatting.GOLD : ChatFormatting.RED;
-            MutableComponent line = Component.literal("  \u2718 ").append(what);
+            MutableComponent line = Component.literal(check.slowing() ? "  ~ " : "  \u2718 ").append(what);
             check.current().ifPresent(now -> line.append(Component.translatable("cultivar.status.here", now)));
-            return line.withStyle(colour);
+            return line.withStyle(check.slowing() ? ChatFormatting.YELLOW : colour);
         });
+    }
+
+    /** What to do about a requirement that isn't met. */
+    private static Optional<Component> howToLine(GrowthCondition condition) {
+        return condition.howTo().map(how -> Component.literal("    ").append(how).withStyle(ChatFormatting.GRAY));
     }
 
     /**
@@ -192,14 +205,23 @@ public final class CropInfo {
         PlantStatus status = PlantStatus.of(plant);
         Component why = switch (status.kind()) {
             case NO_SOIL -> Component.translatable("cultivar.info.no_soil");
-            case STALLED, WITHERING, DYING -> status.failing().stream().findFirst()
-                    .flatMap(CropInfo::requirementLine).map(c -> (Component) c).orElse(null);
-            default -> null;
+            case STALLED, WITHERING, DYING -> warning(status);
+            default -> status.isSlow() ? warning(status) : null;
         };
         if (why != null) {
-            player.displayClientMessage(Component.translatable("cultivar.planting.wont_grow", why.copy().getString().strip())
-                    .withStyle(status.kind() == PlantStatus.Kind.STALLED ? ChatFormatting.YELLOW : ChatFormatting.RED), true);
+            player.displayClientMessage(Component.translatable(status.isSlow() ? "cultivar.planting.slow" : "cultivar.planting.wont_grow", why)
+                    .withStyle(status.isSlow() || status.kind() == PlantStatus.Kind.STALLED ? ChatFormatting.YELLOW : ChatFormatting.RED), true);
         }
+    }
+
+    /** The first unmet requirement and what to do about it, on one line. Built from parts, so each player reads their own language. */
+    private static @Nullable Component warning(PlantStatus status) {
+        return status.failing().stream().findFirst().flatMap(check -> check.condition().describe().map(what -> {
+            MutableComponent line = what.copy();
+            check.current().ifPresent(now -> line.append(Component.translatable("cultivar.status.here", now)));
+            check.condition().howTo().ifPresent(how -> line.append(". ").append(how));
+            return (Component) line;
+        })).orElse(null);
     }
 
     /** One line per product: a vague band until the seed is assayed, then the real odds per harvest. */
@@ -230,7 +252,7 @@ public final class CropInfo {
     // ---------------------------------------------------------------- grafting frame
 
     /**
-     * An empty grafting frame: what it's waiting on. Ripe, unblighted neighbours are parents; for each pair that has a
+     * An empty grafting frame: what it's waiting on. Ripe neighbours are parents; for each pair that has a
      * mutation, whether its habitat is met here, and if not, which requirement blocks it. The child isn't named, so the
      * readout never spoils a discovery.
      */
@@ -242,20 +264,15 @@ public final class CropInfo {
             return out;
         }
         List<Holder<com.kragnoth.cultivar.api.plant.Plant>> ripe = new ArrayList<>();
-        int growing = 0, blighted = 0;
+        int growing = 0;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             if (level.getBlockEntity(frame.getBlockPos().relative(d)) instanceof CropBlockEntity n && n.hasPlant()) {
-                if (n.weed() != null) {
-                    blighted++;
-                } else if (n.isMature()) {
+                if (n.isMature()) {
                     ripe.add(n.genome().species());
                 } else {
                     growing++;
                 }
             }
-        }
-        if (blighted > 0) {
-            out.add(Component.translatable("cultivar.cross.blighted", blighted).withStyle(ChatFormatting.RED));
         }
         if (ripe.isEmpty()) {
             out.add(Component.translatable(growing > 0 ? "cultivar.cross.waiting_growing" : "cultivar.cross.no_parents", growing)
@@ -288,8 +305,11 @@ public final class CropInfo {
                 }
                 if (r != GrowthResponse.FERTILE) {
                     met = false;
-                    requirementLine(new PlantStatus.Check(c, r, c.current(ctx)))
-                            .ifPresent(line -> blockers.putIfAbsent(line.getString(), line));
+                    requirementLine(new PlantStatus.Check(c, r, c.current(ctx))).ifPresent(line -> {
+                        if (blockers.putIfAbsent(line.getString(), line) == null) {
+                            howToLine(c).ifPresent(how -> blockers.put(line.getString() + "?", how));
+                        }
+                    });
                 }
             }
             possible |= met;

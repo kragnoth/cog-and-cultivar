@@ -16,7 +16,7 @@
   "conditions": [
     {
       "type": "cultivar:humidity",
-      "value": "wet",
+      "value": "damp",
       "comparison": "at_least",
       "tolerance": 0
     }

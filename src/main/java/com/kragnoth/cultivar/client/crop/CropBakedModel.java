@@ -74,7 +74,7 @@ public class CropBakedModel extends BakedModelWrapper<BakedModel> {
             if (!(level.getBlockEntity(base) instanceof FieldCropBlockEntity field) || field.genome() == null) {
                 return modelData;
             }
-            Visual v = plantVisual(field.genome(), field.stage(), pos.getY() - base.getY(), null,
+            Visual v = plantVisual(field.genome(), field.stage(), pos.getY() - base.getY(), pos.equals(base) ? weedTexture(field.plant()) : null,
                     pos.equals(base) ? soilOverlays(base.below()) : List.of(), base, false);
             return v == null ? modelData : modelData.derive().with(VISUAL, v).build();
         }
@@ -83,17 +83,20 @@ public class CropBakedModel extends BakedModelWrapper<BakedModel> {
             return modelData;
         }
         int segment = pos.getY() - crop.getBlockPos().getY();
-        ResourceLocation weedTex = null;
-        if (crop.weed() != null && segment == 0) {
-            Weed weed = crop.weed().value();
-            if (!weed.textures().isEmpty()) {
-                int i = Math.min(weed.textures().size() - 1, crop.weedStage() * weed.textures().size() / Math.max(1, weed.stages()));
-                weedTex = weed.textures().get(i);
-            }
-        }
+        ResourceLocation weedTex = segment == 0 ? weedTexture(crop.plant()) : null;
         List<ResourceLocation> overlays = segment == 0 ? soilOverlays(crop.getBlockPos().below()) : List.of();
         Visual v = plantVisual(crop.genome(), crop.stage(), segment, weedTex, overlays, crop.getBlockPos(), true);
         return v == null ? modelData : modelData.derive().with(VISUAL, v).build();
+    }
+
+    @Nullable
+    private static ResourceLocation weedTexture(com.kragnoth.cultivar.content.crop.plant.PlantCore plant) {
+        if (plant.weed() == null || plant.weed().value().textures().isEmpty()) {
+            return null;
+        }
+        Weed weed = plant.weed().value();
+        int i = Math.min(weed.textures().size() - 1, plant.weedStage() * weed.textures().size() / Math.max(1, weed.stages()));
+        return weed.textures().get(i);
     }
 
     /**

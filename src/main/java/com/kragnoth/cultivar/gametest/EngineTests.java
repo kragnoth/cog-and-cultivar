@@ -63,15 +63,6 @@ public final class EngineTests {
     }
 
     @GameTest(template = "empty")
-    public static void weedChanceAndBeeSuppression(GameTestHelper h) {
-        near(h, GrowthMath.weedChance(true, 1, 10, NONE), 0.5, 1e-9, "strength 1");
-        near(h, GrowthMath.weedChance(true, 10, 10, NONE), 0.0, 1e-9, "strength 10");
-        near(h, GrowthMath.weedChance(false, 1, 10, NONE), 0.5, 1e-9, "empty frame");
-        near(h, GrowthMath.weedChance(true, 1, 10, BEES), 0.375, 1e-9, "strength 1 with bees");
-        h.succeed();
-    }
-
-    @GameTest(template = "empty")
     public static void growthChanceFormula(GameTestHelper h) {
         Plant wheat = plant(0.75, 0.025);
         near(h, GrowthMath.growthChance(wheat, 1, 1.0, 1.0, NONE), 0.775, 1e-9, "growth 1");

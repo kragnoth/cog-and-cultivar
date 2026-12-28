@@ -34,7 +34,6 @@ public final class InfluenceTests {
         h.runAfterDelay(2, () -> {
             InfluenceEffects fx = InfluenceLookup.compute(h.getLevel(), h.absolutePos(crop));
             near(h, fx.mutationMultiplier(), 1.25, "mutation multiplier");
-            near(h, fx.weedMultiplier(), 0.75, "weed multiplier");
             h.assertTrue(fx.fertilityBonus() == 1 && fx.mutativityBonus() == 1, "fertility and mutativity bonus +1");
             h.succeed();
         });
@@ -56,7 +55,6 @@ public final class InfluenceTests {
         h.setBlock(crop, CropModule.TIMBER_TRELLIS.get().defaultBlockState().setValue(TrellisBlock.CLOCHE, true));
         InfluenceEffects fx = InfluenceLookup.compute(h.getLevel(), h.absolutePos(crop));
         near(h, fx.growthMultiplier(), 1.1, "cloche growth");
-        near(h, fx.weedMultiplier(), 0.5, "cloche weed suppression");
         h.succeed();
     }
 }

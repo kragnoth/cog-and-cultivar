@@ -219,6 +219,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
         info(registration, TrialModule.TRIAL_BED_ITEM.get(), "trial_bed");
         info(registration, IrrigationModule.SPRINKLER_ITEM.get(), "sprinkler");
         info(registration, IrrigationModule.OLLA_ITEM.get(), "olla");
+        info(registration, ToolsModule.WEEDBANE.get(), "weedbane");
         info(registration, ClocheModule.BELL_CLOCHE.get(), "bell_cloche");
         info(registration, ClocheModule.SHADE_CLOCHE.get(), "shade_cloche");
         info(registration, ClocheModule.LAMP_CLOCHE.get(), "lamp_cloche");
@@ -295,7 +296,7 @@ public final class CultivarJeiPlugin implements IModPlugin {
         List<MutationCategory.Cross> hidden = new ArrayList<>();
         for (MutationCategory.Cross cross : CROSSES) {
             Mutation m = cross.mutation();
-            boolean full = reveal || knows(known, m.parentA()) && knows(known, m.parentB()) && knows(known, m.child());
+            boolean full = reveal || knows(known, m.parentA()) && knows(known, m.parentB()) && (reachable() || knows(known, m.child()));
             boolean visible;
             if (cross.hidden() == 0) {
                 visible = full;
@@ -335,6 +336,14 @@ public final class CultivarJeiPlugin implements IModPlugin {
 
     private static boolean knows(LedgerItem.Data known, Holder<Plant> plant) {
         return plant.unwrapKey().map(known::knows).orElse(false);
+    }
+
+    private static boolean reachable() {
+        try {
+            return CultivarServerConfig.SHOW_REACHABLE_CROSSES.get();
+        } catch (IllegalStateException notLoaded) {
+            return true;
+        }
     }
 
     private static boolean reveal() {

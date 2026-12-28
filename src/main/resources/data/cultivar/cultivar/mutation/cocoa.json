@@ -7,13 +7,7 @@
     {
       "type": "cultivar:light",
       "min": 0,
-      "max": 11,
-      "tolerance": 0
-    },
-    {
-      "type": "cultivar:humidity",
-      "value": "wet",
-      "comparison": "at_least",
+      "max": 12,
       "tolerance": 0
     }
   ]

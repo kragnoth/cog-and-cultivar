@@ -119,7 +119,7 @@ public final class CropTests {
     }
 
     @GameTest(template = "empty")
-    public static void blightFollowsHabitat(GameTestHelper h) {
+    public static void weedsFollowHabitat(GameTestHelper h) {
         BlockPos mud = new BlockPos(1, 2, 1), sand = new BlockPos(4, 2, 1), podzol = new BlockPos(7, 2, 1);
         h.setBlock(mud, Blocks.MUD);
         h.setBlock(sand, Blocks.SAND);
@@ -145,7 +145,7 @@ public final class CropTests {
         crop.setWeed(bog, 0);
         java.util.List<net.minecraft.world.item.ItemStack> drops = new java.util.ArrayList<>();
         crop.clearWeeds(drops::add);
-        h.assertTrue(drops.isEmpty() && !crop.hasWeed(), "an immature blight clears with no drops");
+        h.assertTrue(drops.isEmpty() && !crop.hasWeed(), "an immature weed clears with no drops");
         h.succeed();
     }
 

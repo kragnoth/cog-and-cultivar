@@ -80,6 +80,6 @@ public final class SoilMatch {
                                    SoilLevels.Acidity acidity, SoilLevels.Nutrients nutrients, int strength) {
         GrowthContext ctx = new GrowthContext(null, BlockPos.ZERO, Optional.of(soil), Optional.of(humidity),
                 Optional.of(acidity), Optional.of(nutrients));
-        return GrowthCondition.testAll(needs, ctx, strength) == GrowthResponse.FERTILE;
+        return needs.stream().allMatch(c -> c.test(ctx, strength) == GrowthResponse.FERTILE); // preferences count here
     }
 }

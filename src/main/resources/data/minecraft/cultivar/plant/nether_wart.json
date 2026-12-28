@@ -13,22 +13,11 @@
   ],
   "requirements": [
     {
-      "type": "cultivar:light",
-      "min": 0,
-      "max": 15,
-      "tolerance": 0
-    },
-    {
-      "type": "cultivar:humidity",
-      "value": "dry",
-      "comparison": "equal",
-      "tolerance": 0.2
-    },
-    {
       "type": "cultivar:acidity",
       "value": "slightly_alkaline",
-      "comparison": "equal",
-      "tolerance": 0.2
+      "comparison": "at_least",
+      "tolerance": 0.2,
+      "slows": true
     }
   ],
   "render": {

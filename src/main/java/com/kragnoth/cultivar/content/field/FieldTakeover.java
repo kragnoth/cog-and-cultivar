@@ -34,11 +34,16 @@ public final class FieldTakeover {
         var genome = field.genome();
         int stage = field.stage();
         boolean assayed = field.plant().isAssayed();
+        var weed = field.plant().weed();
+        int weedStage = field.plant().weedStage();
+        boolean warded = field.plant().isWarded();
         Block trellis = ((BlockItem) stack.getItem()).getBlock();
         level.setBlock(pos, trellis.defaultBlockState(), Block.UPDATE_ALL);
         if (level.getBlockEntity(pos) instanceof CropBlockEntity crop && crop.plant(genome, stage)) {
             crop.setAssayed(assayed);
             crop.clampToSpace();
+            crop.setWeed(weed, weedStage);
+            crop.plant().setWarded(warded);
         }
         stack.consume(1, player);
         level.playSound(null, pos, trellis.defaultBlockState().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1f, 1f);

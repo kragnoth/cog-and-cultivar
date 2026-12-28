@@ -375,7 +375,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
             breeding = false; // the frame was taken down by hand
         }
         if (!crop.hasPlant()) {
-            bestSeed(null).ifPresent(slot -> plantFrom(crop, slot));
+            (plotMode == BedMode.BREED ? rarestSeed() : bestSeed(null)).ifPresent(slot -> plantFrom(crop, slot));
             return;
         }
         if (crop.segmentsMissing() > 0 && trellis.getValue(TrellisBlock.CLOCHE)) {
@@ -506,7 +506,7 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                     return true;
                 }
             }
-            if (level.getBlockEntity(bed.worldPosition.above()) instanceof CropBlockEntity c && !c.isCross() && c.hasPlant()
+            if (bed != this && level.getBlockEntity(bed.worldPosition.above()) instanceof CropBlockEntity c && !c.isCross() && c.hasPlant()
                     && c.genome() != null && c.genome().species().is(genome.species())) {
                 return true;
             }
@@ -640,6 +640,38 @@ public class PlanterBedBlockEntity extends com.simibubi.create.content.kinetics.
                 }
                 double score = SeedQuality.score(g.get());
                 if (score > bestScore) {
+                    bestScore = score;
+                    best = new Slot(bed, i);
+                }
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /**
+     * For an empty bed in Breed mode: the best stocked seed of whichever species grows on the fewest beds, so two
+     * stocked species end up side by side and can cross.
+     */
+    private Optional<Slot> rarestSeed() {
+        java.util.Map<net.minecraft.core.Holder<com.kragnoth.cultivar.api.plant.Plant>, Integer> growing = new java.util.HashMap<>();
+        for (PlanterBedBlockEntity bed : cachedNetwork()) {
+            if (level != null && level.getBlockEntity(bed.worldPosition.above()) instanceof CropBlockEntity crop && crop.hasPlant()) {
+                growing.merge(crop.genome().species(), 1, Integer::sum);
+            }
+        }
+        Slot best = null;
+        int fewest = Integer.MAX_VALUE;
+        double bestScore = 0;
+        for (PlanterBedBlockEntity bed : cachedNetwork()) {
+            for (int i = SEEDS; i < SEEDS + SEED_SLOTS; i++) {
+                Optional<Genome> g = TrellisBlock.genomeFor(bed.inventory.getStackInSlot(i), bed.level);
+                if (g.isEmpty()) {
+                    continue;
+                }
+                int count = growing.getOrDefault(g.get().species(), 0);
+                double score = SeedQuality.score(g.get());
+                if (count < fewest || count == fewest && score > bestScore) {
+                    fewest = count;
                     bestScore = score;
                     best = new Slot(bed, i);
                 }

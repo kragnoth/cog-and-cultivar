@@ -11,12 +11,6 @@
   "chance": 0.25,
   "conditions": [
     {
-      "type": "cultivar:light",
-      "min": 12,
-      "max": 15,
-      "tolerance": 0
-    },
-    {
       "type": "cultivar:humidity",
       "value": "damp",
       "comparison": "at_least",

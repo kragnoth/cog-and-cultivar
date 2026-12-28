@@ -15,15 +15,9 @@
   "chance": 0.2,
   "conditions": [
     {
-      "type": "cultivar:humidity",
-      "value": "dry",
-      "comparison": "equal",
-      "tolerance": 0
-    },
-    {
       "type": "cultivar:acidity",
       "value": "slightly_alkaline",
-      "comparison": "equal",
+      "comparison": "at_least",
       "tolerance": 0
     }
   ]

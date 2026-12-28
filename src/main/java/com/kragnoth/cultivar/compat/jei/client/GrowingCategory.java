@@ -109,6 +109,10 @@ final class GrowingCategory implements IRecipeCategory<GrowingCategory.Growing> 
             gfx.drawString(font, LedgerScreen.describe(c), 0, y, 0x404040, false);
             y += 10;
         }
+        if (reqs.stream().anyMatch(com.kragnoth.cultivar.api.condition.GrowthCondition::onlySlows)) {
+            gfx.drawString(font, Component.translatable("jei.cultivar.growing.slower"), 0, y, 0x707070, false);
+            y += 10;
+        }
         if (g.asIs().isEmpty() && g.shifted().isEmpty()) {
             gfx.drawString(font, Component.translatable("jei.cultivar.growing.no_soil").withStyle(ChatFormatting.DARK_RED), 0, y, 0x404040, false);
         }

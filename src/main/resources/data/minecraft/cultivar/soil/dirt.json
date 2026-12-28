@@ -1,0 +1,12 @@
+{
+  "blocks": [
+    "minecraft:dirt",
+    "minecraft:grass_block",
+    "minecraft:rooted_dirt",
+    "minecraft:mycelium"
+  ],
+  "humidity": "damp",
+  "acidity": "neutral",
+  "nutrients": "medium",
+  "growth_modifier": 1.0
+}

@@ -1,21 +1,27 @@
 {
   "stages": 4,
-  "growth_chance": 0.55,
-  "spawn_chance": 0.03,
-  "lethal": true,
+  "growth_chance": 0.08,
+  "spawn_chance": 0.0005,
+  "lethal": false,
   "aggressive": false,
   "rake_products": [
     {
-      "item": "minecraft:sugar",
-      "min": 1,
-      "max": 2,
-      "chance": 0.3
+      "item": "minecraft:honeycomb",
+      "min": 4,
+      "max": 8,
+      "chance": 1.0
     },
     {
-      "item": "minecraft:honeycomb",
+      "item": "minecraft:sugar",
+      "min": 8,
+      "max": 16,
+      "chance": 1.0
+    },
+    {
+      "item": "minecraft:golden_apple",
       "min": 1,
       "max": 1,
-      "chance": 0.04
+      "chance": 0.25
     }
   ],
   "textures": [
@@ -27,7 +33,7 @@
   "habitat": [
     {
       "type": "cultivar:nutrients",
-      "value": "very_high",
+      "value": "high",
       "comparison": "at_least",
       "tolerance": 0
     }

@@ -36,6 +36,11 @@ public record LightCondition(int min, int max, double tolerance) implements Grow
     }
 
     @Override
+    public java.util.Optional<net.minecraft.network.chat.Component> howTo() {
+        return HowTo.light(min, max);
+    }
+
+    @Override
     public GrowthResponse test(GrowthContext context, int strength) {
         int light = CropLight.at(context.level(), context.pos());
         return ToleranceWindow.accepts(light, min, max, ToleranceWindow.Comparison.EQUAL, tolerance, strength)

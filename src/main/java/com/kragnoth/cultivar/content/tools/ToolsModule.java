@@ -23,6 +23,9 @@ public final class ToolsModule implements CultivarModule {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<TransplantingSpadeItem.Held>> SPADE_PLANT =
             COMPONENTS.registerComponentType("spade_plant", b -> b.persistent(TransplantingSpadeItem.Held.CODEC)
                     .networkSynchronized(TransplantingSpadeItem.Held.STREAM_CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<TransplantingSpadeItem.HeldWeed>> SPADE_WEED =
+            COMPONENTS.registerComponentType("spade_weed", b -> b.persistent(TransplantingSpadeItem.HeldWeed.CODEC)
+                    .networkSynchronized(TransplantingSpadeItem.HeldWeed.STREAM_CODEC));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SeedSatchelItem.Contents>> SATCHEL_CONTENTS =
             COMPONENTS.registerComponentType("satchel_contents", b -> b.persistent(SeedSatchelItem.Contents.CODEC)
                     .networkSynchronized(SeedSatchelItem.Contents.STREAM_CODEC));
@@ -45,6 +48,7 @@ public final class ToolsModule implements CultivarModule {
     /** Held in either hand, shows the crop readout (client overlay). Create goggles show the same readout. */
     /** Milled seeds (Millstone/Crushing Wheels): the end of the cull loop, used as a fertilizer. */
     public static final DeferredItem<Item> SEED_MEAL = ITEMS.registerItem("seed_meal", Item::new, new Item.Properties());
+    public static final DeferredItem<WeedbaneItem> WEEDBANE = ITEMS.registerItem("weedbane", WeedbaneItem::new, new Item.Properties());
     public static final DeferredItem<CuttingItem> CUTTING = ITEMS.registerItem("cutting",
             CuttingItem::new, new Item.Properties());
 

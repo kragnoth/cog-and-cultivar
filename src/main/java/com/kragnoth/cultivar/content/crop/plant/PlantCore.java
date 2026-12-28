@@ -1,6 +1,13 @@
 package com.kragnoth.cultivar.content.crop.plant;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import org.jetbrains.annotations.Nullable;
+
 import com.kragnoth.cultivar.Cultivar;
+import com.kragnoth.cultivar.api.CultivarRegistries;
 import com.kragnoth.cultivar.api.condition.GrowthCondition;
 import com.kragnoth.cultivar.api.condition.GrowthContext;
 import com.kragnoth.cultivar.api.condition.GrowthResponse;
@@ -10,7 +17,9 @@ import com.kragnoth.cultivar.api.influence.InfluenceEffects;
 import com.kragnoth.cultivar.api.plant.Fertilizer;
 import com.kragnoth.cultivar.api.plant.Plant;
 import com.kragnoth.cultivar.api.plant.Product;
+import com.kragnoth.cultivar.api.plant.Weed;
 import com.kragnoth.cultivar.api.soil.Soil;
+import com.kragnoth.cultivar.api.soil.SoilHost;
 import com.kragnoth.cultivar.api.soil.SoilLevels;
 import com.kragnoth.cultivar.content.core.CoreModule;
 import com.kragnoth.cultivar.content.core.condition.Hydration;
@@ -21,26 +30,28 @@ import com.kragnoth.cultivar.content.crop.CultivarSeedItem;
 import com.kragnoth.cultivar.content.soil.SoilAmendments;
 import com.kragnoth.cultivar.core.config.CultivarServerConfig;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryFixedCodec;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Consumer;
+import net.minecraft.world.level.block.Block;
 
 /**
  * One planted Cultivar plant: genome, growth stage and assay flag, plus everything a plant does on its own (grow on
  * random ticks, read its soil and environment, harvest by Gain, take cuttings, fertilize, save/load).
  *
- * <p>Holder-agnostic: the trellis ({@code CropBlockEntity}) adds weeds, breeding and stacked segments on top; a field
+ * <p>Holder-agnostic: the trellis ({@code CropBlockEntity}) adds breeding and stacked segments on top; a field
  * crop (planned: decorative planting straight on soil, no mutation or spread) needs only this plus a {@link Host}.
  * Anything both should share goes here, not in a holder.
  */
@@ -82,6 +93,10 @@ public final class PlantCore {
     private Genome genome;
     private int stage;
     private boolean assayed;
+    @Nullable
+    private Holder<Weed> weed;
+    private int weedStage;
+    private boolean warded;
 
     public PlantCore(Host host) {
         this.host = host;
@@ -267,7 +282,139 @@ public final class PlantCore {
         }
         double multiplier = CultivarServerConfig.SPEC.isLoaded() ? CultivarServerConfig.GROWTH_MULTIPLIER.get() : 1.0;
         return GrowthMath.growthChance(species(), stat(CoreModule.GROWTH.getKey()), soil().map(Soil::growthModifier).orElse(1f),
-                multiplier, host.influence());
+                multiplier, host.influence()) * soilSpeed();
+    }
+
+    /** How much soil preferences slow this plant: {@code wrongSoilSpeed} for each one missed, 1 when all are met. */
+    public double soilSpeed() {
+        Optional<Soil> soil = soil();
+        if (genome == null || soil.isEmpty() || SoilLookup.isIdealHost(host.level(), host.soilPos())) {
+            return 1;
+        }
+        double each = CultivarServerConfig.SPEC.isLoaded() ? CultivarServerConfig.WRONG_SOIL_SPEED.get() : 0.5;
+        double speed = 1;
+        GrowthContext context = context(soil);
+        for (GrowthCondition c : requirements()) {
+            if (c.onlySlows() && c.test(context, strength()) == GrowthResponse.INFERTILE) {
+                speed *= each;
+            }
+        }
+        return speed;
+    }
+
+    // ---------------------------------------------------------------- lucky weeds
+
+    /** A lucky weed growing here, beside the plant or on its own. */
+    @Nullable
+    public Holder<Weed> weed() {
+        return weed;
+    }
+
+    public int weedStage() {
+        return weedStage;
+    }
+
+    public boolean hasRipeWeed() {
+        return weed != null && weedStage >= weed.value().stages() - 1;
+    }
+
+    /** Weedbane was used here: no new weed takes root. */
+    public boolean isWarded() {
+        return warded;
+    }
+
+    public void setWarded(boolean ward) {
+        if (warded != ward) {
+            warded = ward;
+            host.changed();
+        }
+    }
+
+    public void setWeed(@Nullable Holder<Weed> newWeed, int newStage) {
+        weed = newWeed;
+        weedStage = newWeed == null ? 0 : Math.max(0, Math.min(newStage, newWeed.value().stages() - 1));
+        host.changed();
+    }
+
+    /** Picks a ripe weed. Alone on its trellis it grows again from the start; beside a plant it is gone. */
+    public boolean pickWeed(Consumer<ItemStack> drops) {
+        if (!hasRipeWeed() || host.level() == null) {
+            return false;
+        }
+        roll(weed.value().rakeProducts(), drops, host.level().getRandom());
+        setWeed(hasPlant() ? null : weed, 0);
+        return true;
+    }
+
+    /** A player's click at {@code pos}: picks a ripe weed there, if any. Both sides. */
+    public boolean clickWeed(Level level, BlockPos pos) {
+        if (!hasRipeWeed()) {
+            return false;
+        }
+        if (!level.isClientSide()) {
+            pickWeed(drop -> Block.popResource(level, pos, drop));
+            level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 1f, 1f);
+            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 1.2f);
+        }
+        return true;
+    }
+
+    /** Weeds whose habitat this spot meets: the soil (with its water/cloche/heat shifts) and the light here. */
+    public List<Holder<Weed>> eligibleWeeds() {
+        Optional<Soil> soil = soil();
+        if (soil.isEmpty()) {
+            return List.of();
+        }
+        GrowthContext context = context(soil);
+        List<Holder<Weed>> out = new java.util.ArrayList<>();
+        host.level().registryAccess().registryOrThrow(CultivarRegistries.WEED).holders().forEach(w -> {
+            if (GrowthCondition.testAll(w.value().habitat(), context, 1) == GrowthResponse.FERTILE) {
+                out.add(w);
+            }
+        });
+        return out;
+    }
+
+    /** One random tick of weeds: rarely a new one takes root; one already here grows, and sparkles once ripe. */
+    public void tickWeeds(ServerLevel level, RandomSource random, InfluenceEffects influence) {
+        if (!CultivarServerConfig.WEEDS_ENABLED.get()) {
+            return;
+        }
+        BlockPos root = host.rootPos();
+        if (weed == null) {
+            double odds = CultivarServerConfig.WEED_CHANCE.get() * influence.weedMultiplier();
+            if (level.getBlockState(host.soilPos()).getBlock() instanceof SoilHost soilHost) {
+                odds *= soilHost.weedMultiplier(level, host.soilPos());
+            }
+            double roll = random.nextDouble();
+            double best = level.registryAccess().registryOrThrow(CultivarRegistries.WEED).stream().mapToDouble(Weed::spawnChance).max().orElse(0);
+            if (warded || roll >= best * odds) {
+                return;
+            }
+            List<Holder<Weed>> weeds = eligibleWeeds();
+            if (!weeds.isEmpty()) {
+                Holder<Weed> found = weeds.get(random.nextInt(weeds.size()));
+                if (roll < found.value().spawnChance() * odds) {
+                    setWeed(found, 0);
+                    sparkle(level, root, 12);
+                    level.playSound(null, root, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1f, 0.8f);
+                }
+            }
+            return;
+        }
+        Weed w = weed.value();
+        if (hasRipeWeed()) {
+            sparkle(level, root, 4);
+            if (w.lethal() && stage > 0 && random.nextInt(4) == 0) {
+                setStage(stage - 1);
+            }
+        } else if (random.nextDouble() < w.growthChance() * soil().map(Soil::growthModifier).orElse(0f)) {
+            setWeed(weed, weedStage + 1);
+        }
+    }
+
+    private static void sparkle(ServerLevel level, BlockPos p, int count) {
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5, count, 0.3, 0.3, 0.3, 0);
     }
 
     /**
@@ -304,11 +451,12 @@ public final class PlantCore {
 
     // ---------------------------------------------------------------- harvest & drops
 
-    /** Harvests a mature plant: product rolls by Gain, then back to the after-harvest stage. */
+    /** Picks a ripe weed, and harvests a mature plant: product rolls by Gain, then back to the after-harvest stage. */
     public boolean harvest(Consumer<ItemStack> drops) {
         Level level = host.level();
+        boolean picked = pickWeed(drops);
         if (!isMature() || level == null) {
-            return false;
+            return picked;
         }
         Plant plant = species();
         int after = Math.min(plant.afterHarvestStage(), plant.matureStage());
@@ -347,6 +495,9 @@ public final class PlantCore {
     /** What breaking the holder gives back: the seed, plus a harvest if mature (like breaking ripe wheat). */
     public void collectBreakDrops(Consumer<ItemStack> drops) {
         Level level = host.level();
+        if (hasRipeWeed() && level != null) {
+            roll(weed.value().rakeProducts(), drops, level.getRandom());
+        }
         if (genome != null && level != null) {
             drops.accept(seedStack());
             if (isMature()) {
@@ -404,9 +555,17 @@ public final class PlantCore {
         if (genome != null) {
             Genome.CODEC.encodeStart(ops, genome).resultOrPartial(Cultivar.LOGGER::error).ifPresent(t -> tag.put("genome", t));
         }
+        if (weed != null) {
+            RegistryFixedCodec.create(CultivarRegistries.WEED).encodeStart(ops, weed)
+                    .resultOrPartial(Cultivar.LOGGER::error).ifPresent(t -> tag.put("weed", t));
+            tag.putInt("weed_stage", weedStage);
+        }
+        if (warded) {
+            tag.putBoolean("weedbane", true);
+        }
     }
 
-    /** Entries removed from datapacks fail to decode: the plant is dropped instead of crashing. */
+    /** Entries removed from datapacks fail to decode: the plant or weed is dropped instead of crashing. */
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         var ops = registries.createSerializationContext(NbtOps.INSTANCE);
         genome = tag.contains("genome", Tag.TAG_COMPOUND)
@@ -414,5 +573,10 @@ public final class PlantCore {
                 : null;
         stage = genome == null ? 0 : Math.min(tag.getInt("stage"), genome.species().value().matureStage());
         assayed = genome != null && tag.getBoolean("assayed");
+        weed = tag.contains("weed")
+                ? RegistryFixedCodec.create(CultivarRegistries.WEED).parse(ops, tag.get("weed")).resultOrPartial(Cultivar.LOGGER::warn).orElse(null)
+                : null;
+        weedStage = weed == null ? 0 : tag.getInt("weed_stage");
+        warded = tag.getBoolean("weedbane");
     }
 }

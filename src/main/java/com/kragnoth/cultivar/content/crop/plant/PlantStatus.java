@@ -51,6 +51,11 @@ public record PlantStatus(Kind kind, List<Check> requirements) {
         public boolean met() {
             return response == GrowthResponse.FERTILE;
         }
+
+        /** Missed, but it only slows the plant. */
+        public boolean slowing() {
+            return response == GrowthResponse.INFERTILE && condition.onlySlows();
+        }
     }
 
     public static PlantStatus of(PlantCore plant) {
@@ -72,7 +77,9 @@ public record PlantStatus(Kind kind, List<Check> requirements) {
             } catch (RuntimeException e) { // an addon condition that can't run here (client side): don't break the readout
                 continue;
             }
-            worst = GrowthResponse.worst(worst, r);
+            if (r != GrowthResponse.INFERTILE || !c.onlySlows()) {
+                worst = GrowthResponse.worst(worst, r);
+            }
             checks.add(new Check(c, r, r == GrowthResponse.FERTILE ? Optional.empty() : c.current(ctx)));
         }
         Kind kind = switch (worst) {
@@ -84,10 +91,15 @@ public record PlantStatus(Kind kind, List<Check> requirements) {
         return new PlantStatus(kind, List.copyOf(checks));
     }
 
+    /** Growing, but slowed by the soil. */
+    public boolean isSlow() {
+        return kind == Kind.GROWING && requirements.stream().anyMatch(Check::slowing);
+    }
+
     /** Requirements this spot doesn't meet, worst first. */
     public List<Check> failing() {
         return requirements.stream().filter(c -> !c.met())
-                .sorted((a, b) -> b.response().compareTo(a.response())).toList();
+                .sorted(java.util.Comparator.comparing(Check::response).reversed().thenComparing(Check::slowing)).toList();
     }
 
     /** Expected stages per in-game day while growing (default random tick speed); 0 when not growing. */
